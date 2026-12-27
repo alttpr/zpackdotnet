@@ -1,0 +1,594 @@
+﻿using System.Collections;
+using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Xml;
+using System.Xml.Schema;
+
+namespace ZPackDotNet;
+
+/// <summary>
+/// Represents a ZPack package with assets and manifest.
+/// </summary>
+public sealed class ZPackPackage : IEnumerable<IContentsItem> {
+	/// <summary>
+	/// Gets the string representing the ZPack version this instance is built with.
+	/// </summary>
+	public string ZPackVersion { get; } = "1.0";
+
+	/// <summary>
+	/// Gets or sets the name of this package.
+	/// </summary>
+	public string PackageName { get; set; }
+
+	/// <summary>
+	/// Gets or sets the individual(s) who compiled this package.
+	/// </summary>
+	public string? PackageAuthor { get; set; }
+
+	/// <summary>
+	/// Gets or sets the version for this package.
+	/// </summary>
+	/// <exception cref="ZPackException">If an invalid version string is passed.</exception>
+	public string? PackageVersion
+	{
+		get => _packageVersion;
+		set => AssignPackageVersion(value);
+	}
+
+	private string? _packageVersion = null;
+
+	/// <summary>
+	/// Gets or sets the target game for this package.
+	/// </summary>
+	public string? PackageGame { get; set; }
+
+	/// <summary>
+	/// Gets or sets
+	/// </summary>
+	public Dictionary<string, XNamespace> ExtensionNamespaces { get; init; } = [];
+
+	/// <summary>
+	/// Gets the dictionary of key-value pairs for custom user properties.
+	/// </summary>
+	public Dictionary<string, string> CustomProperties { get; } = [];
+
+	internal readonly List<IContentsItem> _contents = [];
+	internal readonly Dictionary<string, ZPackAsset> _assets = [];
+
+	/// <summary>
+	/// Creates a new instance of the <see cref="ZPackPackage"/> type
+	/// with the specified name.
+	/// </summary>
+	/// <param name="name">The name of this package.</param>
+	/// <exception cref="ZPackException">If a null, empty, or white-space only name is given.</exception>
+	public ZPackPackage(string name) {
+		ThrowIfBadName(name);
+		PackageName = name;
+	}
+
+	/// <summary>
+	/// Internal .ctor for pre-validated names.
+	/// </summary>
+	internal ZPackPackage(string name, bool _) {
+		PackageName = name;
+	}
+
+	/// <inheritdoc/>
+	public override string ToString() {
+		return PackageName;
+	}
+
+	private static readonly XName s_xmlns = "xmlns";
+
+	private XDocument CreateManifest() {
+		XDocument ret = new();
+
+		XElement root = new(ZPackStandard.ZPack);
+		root.SetAttributeValue(ZPackStandard.ZPack_Version, ZPackVersion);
+		root.SetAttributeValue(s_xmlns, ZPackStandard.Namespace);
+
+		foreach (var (prefix, ns) in ExtensionNamespaces) {
+			root.SetAttributeValue(XNamespace.Xmlns + prefix, ns);
+		}
+
+		ret.Add(root);
+
+		XElement meta = new(ZPackStandard.Meta);
+
+		meta.Add(new XElement(ZPackStandard.Meta_Name) { Value = PackageName });
+
+		if (PackageAuthor is not null) {
+			meta.Add(new XElement(ZPackStandard.Meta_Author) { Value = PackageAuthor });
+		}
+
+		if (PackageVersion is not null) {
+			meta.Add(new XElement(ZPackStandard.Meta_Version) { Value = PackageVersion });
+		}
+
+		if (PackageGame is not null) {
+			meta.Add(new XElement(ZPackStandard.Meta_Game) { Value = PackageGame });
+		}
+
+		if (CustomProperties.Count != 0) {
+			XElement tags = new(ZPackStandard.Meta_Properties);
+			meta.Add(tags);
+
+			foreach (var (tagName, tagValue) in CustomProperties) {
+				tags.Add(new XElement(tagName, tagValue));
+			}
+		}
+
+		root.Add(meta);
+
+		XElement contents = new(ZPackStandard.Contents);
+
+		foreach (var item in _contents) {
+			contents.Add(item.CreateContentsElement());
+		}
+
+		root.Add(contents);
+
+		ret.Validate(ZPackStandard.SchemaSet, null);
+
+		return ret;
+	}
+
+	[StackTraceHidden]
+	private static void ThrowIfBadName(string name) {
+		if (string.IsNullOrWhiteSpace(name)) {
+			ZPackException.Throw("Packages must contain a non-empty package name.");
+		}
+	}
+
+	private static readonly XmlWriterSettings s_xmlWriterSettings = new() {
+		Indent = true,
+		IndentChars = "  ",
+		Encoding = new UTF8Encoding(false),
+		OmitXmlDeclaration = false,
+		NewLineChars = "\n",
+		NamespaceHandling = NamespaceHandling.OmitDuplicates,
+	};
+
+	/// <summary>
+	/// Attempts to add a given asset to the package.
+	/// </summary>
+	/// <param name="asset">The asset to add.</param>
+	/// <returns>
+	/// <see langword="true"/> if the asset was successfully added;
+	/// otherwise, <see langword="false"/>.
+	/// </returns>
+	public bool TryAddAsset(ZPackAsset asset) {
+		return _assets.TryAdd(asset.AssetPath, asset);
+	}
+
+	/// <inheritdoc cref="TryAddAsset(ZPackAsset)" path="//summary|//param"/>
+	/// <exception cref="ZPackException">If the asset's path is already used.</exception>
+	public void AddAsset(ZPackAsset asset) {
+		if (!TryAddAsset(asset)) {
+			ZPackException.Throw($"An asset is already defined for the path '{asset.AssetPath}'");
+		}
+	}
+
+	/// <summary>
+	/// Sets the asset for a particular path.
+	/// </summary>
+	/// <param name="asset">The asset to add.</param>
+	/// <param name="old">
+	/// When this method returns, contains the reference to the previous asset at the path,
+	/// or <see langword="null"/> if the path was not in use.
+	/// </param>
+	public void SetAsset(ZPackAsset asset, out ZPackAsset? old) {
+		ref ZPackAsset? slot = ref CollectionsMarshal.GetValueRefOrAddDefault(_assets, asset.AssetPath, out _);
+		old = slot;
+		slot = asset;
+	}
+
+	/// <summary>
+	/// Removes an asset from this package if it is the same entry at its file path.
+	/// </summary>
+	/// <param name="asset">The asset object of the path to be removed.</param>
+	/// <param name="existed">
+	/// When this method returns, contains <see langword="true"/> if the path held any asset;
+	/// otherwise, <see langword="false"/>.
+	/// </param>
+	/// <returns>
+	/// <see langword="true"/>
+	/// if the item was removed.
+	/// <see langword="false"/> if the item was not removed or was not present.
+	/// </returns>
+	public bool RemoveExactAsset(ZPackAsset asset, out bool existed) {
+		existed = _assets.TryGetValue(asset.AssetPath, out ZPackAsset? occupant);
+
+		if (existed) {
+			if (ReferenceEquals(occupant, asset)) {
+				_assets.Remove(asset.AssetPath);
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/// <summary>
+	/// Removes the asset at a given path from this package.
+	/// </summary>
+	/// <param name="assetPath">The asset path to be removed.</param>
+	/// <returns>
+	/// <see langword="true"/>
+	/// if the item was removed.
+	/// <see langword="false"/> if the item was not removed or was not present.
+	/// </returns>
+	public bool RemoveAsset(string assetPath) {
+		return _assets.Remove(assetPath);
+	}
+
+	/// <summary>
+	/// Tests this package for using a particular asset path.
+	/// </summary>
+	/// <param name="assetPath">The asset path to be tested.</param>
+	/// <returns><see langword="true"/> if the path is used; otherwise, <see langword="false"/>.</returns>
+	public bool ContainsAssetPath(string assetPath) {
+		return _assets.ContainsKey(assetPath);
+	}
+
+	/// <summary>
+	/// Tries to obtain the asset at a given path.
+	/// </summary>
+	/// <param name="assetPath">The asset path to be tested.</param>
+	/// <param name="asset">
+	/// When this method returns, contains the reference <see langword="true"/> to the asset
+	/// or <see langword="null"/> if it does not exist.
+	/// </param>
+	/// <returns><see langword="true"/> if the asset exists; otherwise, <see langword="false"/>.</returns>
+	public bool TryGetAsset(string assetPath, [NotNullWhen(true)] out ZPackAsset? asset) {
+		return _assets.TryGetValue(assetPath, out asset);
+	}
+
+	/// <summary>
+	/// Tries to obtain the asset at a given path.
+	/// </summary>
+	/// <param name="assetPath">The asset path to be tested.</param>
+	/// <returns>The item at the specified path.</returns>
+	/// <exception cref="ZPackException">If the asset does not exist.</exception>
+	public ZPackAsset GetAsset(string assetPath) {
+		if (!_assets.TryGetValue(assetPath, out ZPackAsset? asset)) {
+			ZPackException.Throw($"package does not contain asset: {assetPath}");
+		}
+
+		return asset;
+	}
+
+	/// <summary>
+	/// Tries to obtain the asset at the path associated with a given file payload.
+	/// </summary>
+	/// <param name="payload">The file payload with the asset path to be tested.</param>
+	/// <returns>The item at the specified path.</returns>
+	/// <exception cref="ZPackException">If the asset does not exist.</exception>
+	public ZPackAsset GetAsset(FilePayload payload) {
+		return GetAsset(payload.AssetPath);
+	}
+
+	[StackTraceHidden]
+	private void AssignPackageVersion(string? versionText) {
+		if (!TrySetVersion(versionText)) {
+			ZPackException.Throw(ZPackStandard.InvalidVersioningString(versionText));
+		}
+	}
+
+	internal bool TrySetVersion(string? versionText) {
+		if (string.IsNullOrWhiteSpace(versionText)) {
+			_packageVersion = null;
+			return true;
+		}
+
+		if (ZPackStandard.IsValidVersionString(versionText)) {
+			_packageVersion = versionText;
+			return true;
+		}
+
+		return false;
+	}
+
+	/// <summary>
+	/// Gets or sets the maximum number of bytes a ZIP archive
+	/// is allowed to read.
+	/// The default value is 16,777,216 bytes.
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">If the value is negative or zero.</exception>
+	public static int ZipBudget {
+		get => Volatile.Read(ref field);
+		set {
+			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+			Volatile.Write(ref field, value);
+		}
+	} = 16777216;
+
+	/// <inheritdoc cref="TryOpen(Stream, int, out ZPackPackage?, out string?)" path="//summary|//returns|//param[@name='stream' or @name='package']"/>
+	public static bool TryOpen(Stream stream, [NotNullWhen(true)] out ZPackPackage? package) {
+		return ZPackFileOpener.TryOpenSafe(stream, ZipBudget, out package, out _);
+	}
+
+	/// <inheritdoc cref="TryOpen(Stream, int, out ZPackPackage?, out string?)" path="//summary|//returns|//param[@name='stream' or @name='package' or @name='error']"/>
+	public static bool TryOpen(Stream stream, [NotNullWhen(true)] out ZPackPackage? package, [NotNullWhen(false)] out string? error) {
+		return ZPackFileOpener.TryOpenSafe(stream, ZipBudget, out package, out error);
+	}
+
+	/// <summary>
+	/// Attempts opening a stream as a ZPack file.
+	/// </summary>
+	/// <param name="stream">The stream to read.</param>
+	/// <param name="budget">The maximum number of bytes the stream is allowed decompress.</param>
+	/// <param name="package">
+	/// When this method returns this will contain
+	/// a new <see cref="ZPackPackage"/> with the contents of the stream
+	/// or <see langword="null"/> if the stream was invalid.
+	/// </param>
+	/// <param name="error">
+	/// When this method returns this will contain
+	/// <see langword="null"/> when the read is successful
+	/// or a string explaining the failure that occurred.
+	/// </param>
+	/// <returns><see langword="true"/> if the stream contained a valid ZPack; otherwise, <see langword="false"/>.</returns>
+	/// <exception cref="ArgumentOutOfRangeException">If <paramref name="budget"/> is negative or zero.</exception>
+	public static bool TryOpen(
+			Stream stream,
+			int budget,
+			[NotNullWhen(true)] out ZPackPackage? package,
+			[NotNullWhen(false)] out string? error
+		) {
+
+		return ZPackFileOpener.TryOpenSafe(stream, budget, out package, out error);
+	}
+
+	/// <summary>
+	/// Reads a ZPack file from a stream using the default budget.
+	/// </summary>
+	/// <param name="stream">The stream to read.</param>
+	/// <returns>A new <see cref="ZPackPackage"/> with the manifest and assets of the zpack.</returns>
+	/// <exception cref="ZPackException">If the package is invalid</exception>
+	/// <exception cref="InvalidDataException">If the ZIP archive is malformed.</exception>
+	public static ZPackPackage Open(Stream stream) {
+		return ZPackFileOpener.TryOpenThrow(stream, ZipBudget);
+	}
+
+	/// <summary>
+	/// Reads a <tt>.zpack</tt> file from a given stream using the specified budget.
+	/// </summary>
+	/// <param name="stream">The stream to read.</param>
+	/// <param name="budget">The maximum number of bytes the stream is allowed decompress.</param>
+	/// <inheritdoc cref="Open(Stream)" path="//exception|//returns"/>
+	/// <exception cref="ArgumentOutOfRangeException">>If <paramref name="budget"/> is negative or zero.</exception>
+	public static ZPackPackage Open(Stream stream, int budget) {
+		return ZPackFileOpener.TryOpenThrow(stream, budget);
+	}
+
+	/// <summary>
+	/// Saves this package to the specified file path.
+	/// </summary>
+	/// <param name="packagePath">The path of the file to save to.</param>
+	public void Save(string packagePath) {
+		using FileStream stream = new(packagePath, FileMode.Create);
+		Save(stream);
+	}
+
+	private static readonly FileStreamOptions s_zipOptions = new() {
+		Mode = FileMode.Create,
+		Access = FileAccess.ReadWrite,
+		Share = FileShare.None,
+		Options = FileOptions.DeleteOnClose
+	};
+
+	/// <summary>
+	/// Writes this package to the specified stream.
+	/// </summary>
+	/// <param name="stream">The stream to write to.</param>
+	public void Save(Stream stream) {
+		//
+		// revalidate properties
+		//
+
+		ThrowIfBadName(PackageName);
+		AssignPackageVersion(_packageVersion);
+
+		if (AreAnyTargetsDuplicated(_contents, []) is PayloadTarget duplicated) {
+			ZPackException.Throw($"The target '{duplicated.Name} is reused in a conflicting manner.");
+		}
+
+		//
+		// create zpack file
+		//
+
+		using FileStream tempStream = new(Path.GetTempFileName(), s_zipOptions);
+
+		using (ZipArchive zpack = new(tempStream, ZipArchiveMode.Create, leaveOpen: true)) {
+			ZipArchiveEntry manifest = zpack.CreateEntry(ZPackStandard.ManifestPath, CompressionLevel.NoCompression);
+
+			using (Stream maniStream = manifest.Open())
+			using (XmlWriter w = XmlWriter.Create(maniStream, s_xmlWriterSettings)) {
+				CreateManifest().WriteTo(w);
+			}
+
+			//
+			// search top down for any and all files
+			//
+			ValidateFilesExist(_contents);
+
+			// write individual files
+
+			ZipArchiveEntry assetsFolder = zpack.CreateEntry(ZPackStandard.AssetsPath);
+
+			foreach (var (path, asset) in _assets) {
+				ZipArchiveEntry assetFile = zpack.CreateEntry($"{ZPackStandard.AssetsPath}{path}");
+
+				using Stream assetStream = assetFile.Open();
+				asset.WriteToStream(assetStream);
+			}
+		}
+
+		stream.Reset();
+		tempStream.Position = 0;
+		tempStream.CopyTo(stream);
+		stream.Flush();
+	}
+
+	private bool ValidateFilesExist(IEnumerable<IContentsItem> contents) {
+		foreach (var item in contents) {
+			switch (item) {
+				case FilePayload itemFp:
+					if (!_assets.ContainsKey(itemFp.AssetPath)) {
+						return false;
+					}
+					break;
+
+				case Choice itemPc:
+					foreach (Payload choice in itemPc) {
+						if (choice is FilePayload choiceFp) {
+							if (!_assets.ContainsKey(choiceFp.AssetPath)) {
+								return false;
+							}
+						}
+					}
+					break;
+
+				case GroupChoice itemGc:
+					if (!ValidateFilesExist(itemGc)) {
+						return false;
+					}
+					break;
+
+				case GroupBase itemGp:
+					if (!ValidateFilesExist(itemGp)) {
+						return false;
+					}
+					break;
+			}
+		}
+
+		return true;
+	}
+
+	/// <summary>
+	/// Returns an enumerator for the contents items of this package.
+	/// </summary>
+	/// <returns>An enumatator.</returns>
+	public IEnumerator<IContentsItem> GetEnumerator()  => _contents.GetEnumerator();
+
+	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+	/// <summary>
+	/// Clears all contents itemsfrom this package.
+	/// </summary>
+	public void ClearContents() {
+		_contents.Clear();
+	}
+
+	/// <summary>
+	/// Clears all assets from this package.
+	/// </summary>
+	public void ClearAssets() {
+		_assets.Clear();
+	}
+
+	/// <summary>
+	/// Tries adding a given item to the &lt;contents&gt; element of this package.
+	/// </summary>
+	/// <param name="item">The item to add.</param>
+	/// <returns>
+	/// <see langword="true"/>
+	/// if the item was added and had no target conflicts; otherwise, <see langword="false"/>.
+	/// </returns>
+	public bool AddContent(IContentsItem item) {
+		if (item is IHasTarget itemTg) {
+			if (IsTargetAlreadyUsed(_contents, itemTg.Target)) {
+				return false;
+			}
+		}
+
+		_contents.Add(item);
+
+		return true;
+	}
+
+	/// <summary>
+	/// Removes a given child item from the &lt;contents&gt; element of this package.
+	/// </summary>
+	/// <param name="item">The item to remove.</param>
+	/// <returns>
+	/// <see langword="true"/>
+	/// if the item was removed.
+	/// <see langword="false"/> if the item was not removed or was not present.
+	/// </returns>
+	public bool RemoveContent(IContentsItem item) {
+		return _contents.Remove(item);
+	}
+
+	private static PayloadTarget? AreAnyTargetsDuplicated(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
+		foreach (var item in contents) {
+			switch (item) {
+				case IHasTarget itemFp:
+					if (!used.Add(itemFp.Target.Name)) {
+						return itemFp.Target;
+					}
+					break;
+
+				case GroupChoice itemGc:
+					if (AreAnyTargetsDuplicatedNoAdd(itemGc, used) is PayloadTarget dupe1) {
+						return dupe1;
+					}
+					break;
+
+				case GroupBase itemGp:
+					if (AreAnyTargetsDuplicated(itemGp, used) is PayloadTarget dupe2) {
+						return dupe2;
+					}
+					break;
+			}
+		}
+
+		return null;
+
+		static PayloadTarget? AreAnyTargetsDuplicatedNoAdd(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
+			foreach (var item in contents) {
+				switch (item) {
+					case IHasTarget itemFp:
+						if (used.Contains(itemFp.Target.Name)) {
+							return itemFp.Target;
+						}
+						break;
+
+					case GroupBase itemGp:
+						if (AreAnyTargetsDuplicatedNoAdd(itemGp, used) is PayloadTarget dupe2) {
+							return dupe2;
+						}
+						break;
+				}
+			}
+
+			return null;
+		}
+	}
+
+#warning need to check other targets in use when adding groups, and on groups
+	private static bool IsTargetAlreadyUsed(IEnumerable<IContentsItem> contents, PayloadTarget target) {
+		foreach (var item in contents) {
+			switch (item) {
+				case IHasTarget itemFp:
+					if (itemFp.Target.Name == target.Name) {
+						return true;
+					}
+					break;
+
+				case GroupBase itemGp:
+					if (IsTargetAlreadyUsed(itemGp, target)) {
+						return true;
+					}
+					break;
+			}
+		}
+
+		return false;
+	}
+}
