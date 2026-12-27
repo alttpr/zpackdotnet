@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
-using System.Xml;
 
 namespace ZPackDotNet;
 
@@ -12,7 +11,15 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 	/// <summary>
 	/// The case-sensitive target name.
 	/// </summary>
-	public string Name { get; }
+	public string Name {
+		get;
+		init {
+			field = value;
+			_hashcode = value.GetHashCode();
+		}
+	}
+
+	private readonly int _hashcode;
 
 	/// <summary>
 	/// Creates a new instance of the <see cref="PayloadTarget"/> type
@@ -27,51 +34,57 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 	}
 
 	// internal .ctor for pre-validated names
-	internal PayloadTarget(string target, bool _) {
-		Name = target;
+	internal PayloadTarget(string targetName, bool _) {
+		Name = targetName;
 	}
 
 	/// <summary>
 	/// Tests a given name for specification target name compliance.
 	/// </summary>
-	/// <param name="name">The target name to assess.</param>
+	/// <param name="name">The target name to test.</param>
 	/// <returns><see langword="true"/> if the name is compliant; otherwise, <see langword="false"/>.</returns>
-	public static bool ValidateTargetName(string name) {
-		if (string.IsNullOrWhiteSpace(name)) {
-			return false;
-		}
-
-		if (name.Contains(':')) {
-			return false;
-		}
-
-		return XmlReader.IsName(name);
+	public static bool IsValidTargetName(string name) {
+		return TestTargetName(name) is TargetNameResult.Good;
 	}
 
 	[StackTraceHidden]
 	private static void ThrowIfBadName(string name) {
-		if (!ValidateTargetName(name, out string? error)) {
+		if (!IsValidTargetName(name, out string? error)) {
 			ZPackException.Throw(error);
 		}
 	}
 
-	internal static bool ValidateTargetName(string name, [NotNullWhen(false)] out string? error) {
-		if (!ValidateTargetName(name)) {
-			if (string.IsNullOrWhiteSpace(name)) {
+	/// <inheritdoc cref="IsValidTargetName(string)" path="//summary|//returns"/>
+	/// <param name="name"><inheritdoc cref="IsValidTargetName(string)" path="//param[@name='name']"/></param>
+	/// <param name="error">
+	/// When this method returns this will contain
+	/// <see langword="null"/> if the name is compliant
+	/// or a string explaining the issue with the name.
+	/// </param>
+	public static bool IsValidTargetName(string name, [NotNullWhen(false)] out string? error) {
+		switch (TestTargetName(name)) {
+			case TargetNameResult.Good:
+				error = null;
+				return true;
+
+			case TargetNameResult.Empty:
 				error = "Targets must have a non-empty name.";
+				break;
 
-			} else if (name.Contains(':')) {
+			case TargetNameResult.Colonic:
 				error = "Target names cannot contain colons.";
+				break;
 
-			} else {
+			case TargetNameResult.InvalidCharacters:
 				error = "Target name contains invalid characters.";
-			}
+				break;
 
-			return false;
+			default:
+				error = "Unknown problem";
+				break;
 		}
 
-		error = null;
-		return true;
+		return false;
 	}
 
 	/// <inheritdoc/>
@@ -81,7 +94,7 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 
 	/// <inheritdoc/>
 	public sealed override int GetHashCode() {
-		return Name.GetHashCode();
+		return _hashcode;
 	}
 
 	/// <inheritdoc/>
@@ -123,4 +136,25 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 	/// </para>
 	/// </summary>
 	public static readonly PayloadTarget Nowhere = new("zpack.null");
+
+	private static TargetNameResult TestTargetName(string name) {
+		if (string.IsNullOrWhiteSpace(name)) {
+			return TargetNameResult.Empty;
+
+		} else if (name.Contains(':')) {
+			return TargetNameResult.Colonic;
+
+		} else if (!System.Xml.XmlReader.IsName(name)) {
+			return TargetNameResult.InvalidCharacters;
+		}
+
+		return TargetNameResult.Good;
+	}
+
+	private enum TargetNameResult {
+		Good = 0,
+		Empty,
+		Colonic,
+		InvalidCharacters,
+	}
 }

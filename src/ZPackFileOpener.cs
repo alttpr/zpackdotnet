@@ -449,7 +449,7 @@ internal static class ZPackFileOpener {
 		if (element.Attribute(ZPackStandard.Payload_Target) is XAttribute targetName) {
 			string targ = targetName.Value;
 
-			if (PayloadTarget.ValidateTargetName(targ, out error)) {
+			if (PayloadTarget.IsValidTargetName(targ, out error)) {
 				target = new(targ, true);
 				return true;
 

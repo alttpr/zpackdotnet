@@ -46,7 +46,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	public string? PackageGame { get; set; }
 
 	/// <summary>
-	/// Gets or sets
+	/// Gets the dictionary matching matching prefixes to extension namespaces.
 	/// </summary>
 	public Dictionary<string, XNamespace> ExtensionNamespaces { get; init; } = [];
 
@@ -328,7 +328,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	/// </param>
 	/// <param name="error">
 	/// When this method returns this will contain
-	/// <see langword="null"/> when the read is successful
+	/// <see langword="null"/> if the read was successful
 	/// or a string explaining the failure that occurred.
 	/// </param>
 	/// <returns><see langword="true"/> if the stream contained a valid ZPack; otherwise, <see langword="false"/>.</returns>
@@ -369,6 +369,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	/// Saves this package to the specified file path.
 	/// </summary>
 	/// <param name="packagePath">The path of the file to save to.</param>
+	/// <exception cref="ZPackException">If the package is invalid.</exception>
 	public void Save(string packagePath) {
 		using FileStream stream = new(packagePath, FileMode.Create);
 		Save(stream);
@@ -385,6 +386,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	/// Writes this package to the specified stream.
 	/// </summary>
 	/// <param name="stream">The stream to write to.</param>
+	/// <exception cref="ZPackException">If the package is invalid.</exception>
 	public void Save(Stream stream) {
 		//
 		// revalidate properties
@@ -393,7 +395,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		ThrowIfBadName(PackageName);
 		AssignPackageVersion(_packageVersion);
 
-		if (AreAnyTargetsDuplicated(_contents, []) is PayloadTarget duplicated) {
+		if (FindFirstDuplicatedTarget(_contents, []) is PayloadTarget duplicated) {
 			ZPackException.Throw($"The target '{duplicated.Name} is reused in a conflicting manner.");
 		}
 
@@ -412,11 +414,14 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 			}
 
 			//
-			// search top down for any and all files
+			// walk the tree to validate <file> payloads
 			//
+
 			ValidateFilesExist(_contents);
 
+			//
 			// write individual files
+			//
 
 			ZipArchiveEntry assetsFolder = zpack.CreateEntry(ZPackStandard.AssetsPath);
 
@@ -471,7 +476,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	}
 
 	/// <summary>
-	/// Returns an enumerator for the contents items of this package.
+	/// Returns an enumerator for the children of the &lt;contents&gt; element.
 	/// </summary>
 	/// <returns>An enumatator.</returns>
 	public IEnumerator<IContentsItem> GetEnumerator()  => _contents.GetEnumerator();
@@ -479,18 +484,20 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
 	/// <summary>
-	/// Clears all contents itemsfrom this package.
+	/// Removes all children of the &lt;contents&gt; element.
 	/// </summary>
 	public void ClearContents() {
 		_contents.Clear();
 	}
 
 	/// <summary>
-	/// Clears all assets from this package.
+	/// Clears all asset files from this package.
 	/// </summary>
 	public void ClearAssets() {
 		_assets.Clear();
 	}
+
+	// TODO try adding target HashSet - but also see if there's need for it
 
 	/// <summary>
 	/// Tries adding a given item to the &lt;contents&gt; element of this package.
@@ -501,10 +508,19 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	/// if the item was added and had no target conflicts; otherwise, <see langword="false"/>.
 	/// </returns>
 	public bool AddContent(IContentsItem item) {
-		if (item is IHasTarget itemTg) {
-			if (IsTargetAlreadyUsed(_contents, itemTg.Target)) {
-				return false;
-			}
+		switch (item) {
+			case IHasTarget itemTargeted:
+				if (IsTargetPresent(_contents, itemTargeted.Target)) {
+					return false;
+				}
+				break;
+
+			case GroupBase itemGroup:
+				if (IsTargetPresent(_contents, itemGroup)) {
+					return false;
+				}
+				break;
+
 		}
 
 		_contents.Add(item);
@@ -525,7 +541,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		return _contents.Remove(item);
 	}
 
-	private static PayloadTarget? AreAnyTargetsDuplicated(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
+	private static PayloadTarget? FindFirstDuplicatedTarget(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
 		foreach (var item in contents) {
 			switch (item) {
 				case IHasTarget itemFp:
@@ -535,13 +551,13 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 					break;
 
 				case GroupChoice itemGc:
-					if (AreAnyTargetsDuplicatedNoAdd(itemGc, used) is PayloadTarget dupe1) {
+					if (FindFirstDuplicatedTargetWithoutAdding(itemGc, used) is PayloadTarget dupe1) {
 						return dupe1;
 					}
 					break;
 
 				case GroupBase itemGp:
-					if (AreAnyTargetsDuplicated(itemGp, used) is PayloadTarget dupe2) {
+					if (FindFirstDuplicatedTarget(itemGp, used) is PayloadTarget dupe2) {
 						return dupe2;
 					}
 					break;
@@ -550,7 +566,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 
 		return null;
 
-		static PayloadTarget? AreAnyTargetsDuplicatedNoAdd(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
+		static PayloadTarget? FindFirstDuplicatedTargetWithoutAdding(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
 			foreach (var item in contents) {
 				switch (item) {
 					case IHasTarget itemFp:
@@ -560,7 +576,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 						break;
 
 					case GroupBase itemGp:
-						if (AreAnyTargetsDuplicatedNoAdd(itemGp, used) is PayloadTarget dupe2) {
+						if (FindFirstDuplicatedTargetWithoutAdding(itemGp, used) is PayloadTarget dupe2) {
 							return dupe2;
 						}
 						break;
@@ -571,8 +587,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		}
 	}
 
-#warning need to check other targets in use when adding groups, and on groups
-	private static bool IsTargetAlreadyUsed(IEnumerable<IContentsItem> contents, PayloadTarget target) {
+	private static bool IsTargetPresent(IEnumerable<IContentsItem> contents, PayloadTarget target) {
 		foreach (var item in contents) {
 			switch (item) {
 				case IHasTarget itemFp:
@@ -582,7 +597,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 					break;
 
 				case GroupBase itemGp:
-					if (IsTargetAlreadyUsed(itemGp, target)) {
+					if (IsTargetPresent(itemGp, target)) {
 						return true;
 					}
 					break;
@@ -591,4 +606,46 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 
 		return false;
 	}
+
+	static private bool IsTargetPresent(IEnumerable<IContentsItem> contents, IEnumerable<IContentsItem> intersector) {
+		HashSet<PayloadTarget> used = [];
+
+		CollectDeterministicTargets(contents, used);
+		return AreTargetsReused(intersector, used);
+	}
+
+	static bool AreTargetsReused(IEnumerable<IZPackItem> items, HashSet<PayloadTarget> used) {
+		foreach (var item in items) {
+			switch (item) {
+				case IHasTarget itemFp:
+					if (used.Contains(itemFp.Target)) {
+						return true;
+					}
+					break;
+
+				case GroupBase itemGp:
+					if (AreTargetsReused(itemGp, used)) {
+						return true;
+					}
+					break;
+			}
+		}
+
+		return false;
+	}
+
+	static void CollectDeterministicTargets(IEnumerable<IZPackItem> items, HashSet<PayloadTarget> used) {
+		foreach (var item in items) {
+			switch (item) {
+				case IHasTarget itemFp:
+					used.Add(itemFp.Target);
+					break;
+
+				case GroupBase itemGp:
+					CollectDeterministicTargets(itemGp, used);
+					break;
+			}
+		}
+	}
+
 }
