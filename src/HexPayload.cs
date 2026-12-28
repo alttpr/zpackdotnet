@@ -84,7 +84,6 @@ public class HexPayload : Payload {
 		return element;
 	}
 
-
 	private static readonly SearchValues<char> s_validHex = SearchValues.Create("0123456789ABCDEFabcdef");
 
 	/// <summary>

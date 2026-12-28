@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Xml;
 using System.Xml.Schema;
 
@@ -13,6 +12,22 @@ namespace ZPackDotNet;
 /// Represents a ZPack package with assets and manifest.
 /// </summary>
 public sealed class ZPackPackage : IEnumerable<IContentsItem> {
+	/// <summary>
+	/// Gets or sets the maximum number of bytes a ZIP archive
+	/// is allowed to read.
+	/// The default value is 16,777,216 bytes.
+	/// </summary>
+	/// <exception cref="ArgumentOutOfRangeException">If the value is negative or zero.</exception>
+	public static int ZipBudget {
+		get => Volatile.Read(ref field);
+		set {
+			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+			Volatile.Write(ref field, value);
+		}
+	} = 16777216;
+
+	private static readonly XName s_xmlns = "xmlns";
+
 	/// <summary>
 	/// Gets the string representing the ZPack version this instance is built with.
 	/// </summary>
@@ -32,8 +47,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	/// Gets or sets the version for this package.
 	/// </summary>
 	/// <exception cref="ZPackException">If an invalid version string is passed.</exception>
-	public string? PackageVersion
-	{
+	public string? PackageVersion {
 		get => _packageVersion;
 		set => AssignPackageVersion(value);
 	}
@@ -80,8 +94,6 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	public override string ToString() {
 		return PackageName;
 	}
-
-	private static readonly XName s_xmlns = "xmlns";
 
 	private XDocument CreateManifest() {
 		XDocument ret = new();
@@ -146,7 +158,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	private static readonly XmlWriterSettings s_xmlWriterSettings = new() {
 		Indent = true,
 		IndentChars = "  ",
-		Encoding = new UTF8Encoding(false),
+		Encoding = new System.Text.UTF8Encoding(false),
 		OmitXmlDeclaration = false,
 		NewLineChars = "\n",
 		NamespaceHandling = NamespaceHandling.OmitDuplicates,
@@ -292,20 +304,6 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		return false;
 	}
 
-	/// <summary>
-	/// Gets or sets the maximum number of bytes a ZIP archive
-	/// is allowed to read.
-	/// The default value is 16,777,216 bytes.
-	/// </summary>
-	/// <exception cref="ArgumentOutOfRangeException">If the value is negative or zero.</exception>
-	public static int ZipBudget {
-		get => Volatile.Read(ref field);
-		set {
-			ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
-			Volatile.Write(ref field, value);
-		}
-	} = 16777216;
-
 	/// <inheritdoc cref="TryOpen(Stream, int, out ZPackPackage?, out string?)" path="//summary|//returns|//param[@name='stream' or @name='package']"/>
 	public static bool TryOpen(Stream stream, [NotNullWhen(true)] out ZPackPackage? package) {
 		return ZPackFileOpener.TryOpenSafe(stream, ZipBudget, out package, out _);
@@ -439,7 +437,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		stream.Flush();
 	}
 
-	private bool ValidateFilesExist(IEnumerable<IContentsItem> contents) {
+	private bool ValidateFilesExist(IEnumerable<IZPackItem> contents) {
 		foreach (var item in contents) {
 			switch (item) {
 				case FilePayload itemFp:
@@ -479,7 +477,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 	/// Returns an enumerator for the children of the &lt;contents&gt; element.
 	/// </summary>
 	/// <returns>An enumatator.</returns>
-	public IEnumerator<IContentsItem> GetEnumerator()  => _contents.GetEnumerator();
+	public IEnumerator<IContentsItem> GetEnumerator() => _contents.GetEnumerator();
 
 	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
@@ -520,7 +518,6 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 					return false;
 				}
 				break;
-
 		}
 
 		_contents.Add(item);
@@ -541,7 +538,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		return _contents.Remove(item);
 	}
 
-	private static PayloadTarget? FindFirstDuplicatedTarget(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
+	private static PayloadTarget? FindFirstDuplicatedTarget(IEnumerable<IZPackItem> contents, HashSet<XName> used) {
 		foreach (var item in contents) {
 			switch (item) {
 				case IHasTarget itemFp:
@@ -566,7 +563,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 
 		return null;
 
-		static PayloadTarget? FindFirstDuplicatedTargetWithoutAdding(IEnumerable<IContentsItem> contents, HashSet<XName> used) {
+		static PayloadTarget? FindFirstDuplicatedTargetWithoutAdding(IEnumerable<IZPackItem> contents, HashSet<XName> used) {
 			foreach (var item in contents) {
 				switch (item) {
 					case IHasTarget itemFp:
@@ -587,7 +584,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		}
 	}
 
-	private static bool IsTargetPresent(IEnumerable<IContentsItem> contents, PayloadTarget target) {
+	private static bool IsTargetPresent(IEnumerable<IZPackItem> contents, PayloadTarget target) {
 		foreach (var item in contents) {
 			switch (item) {
 				case IHasTarget itemFp:
@@ -607,7 +604,7 @@ public sealed class ZPackPackage : IEnumerable<IContentsItem> {
 		return false;
 	}
 
-	static private bool IsTargetPresent(IEnumerable<IContentsItem> contents, IEnumerable<IContentsItem> intersector) {
+	private static bool IsTargetPresent(IEnumerable<IZPackItem> contents, IEnumerable<IZPackItem> intersector) {
 		HashSet<PayloadTarget> used = [];
 
 		CollectDeterministicTargets(contents, used);

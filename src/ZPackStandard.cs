@@ -89,7 +89,7 @@ public static partial class ZPackStandard {
 		@"^[Vv]?[0-9]+(\.[0-9]+){0,3}(-[a-zA-Z0-9.-]*[a-zA-Z0-9])?(\+[a-zA-Z0-9.-]*[a-zA-Z0-9])?$",
 		options: RegexOptions.ExplicitCapture)]
 	private static partial Regex VersionRegex();
-	
+
 	/// <summary>
 	/// Tests a given string for being a valid version string compliant with the ZPack specification.
 	/// </summary>

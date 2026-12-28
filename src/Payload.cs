@@ -74,5 +74,5 @@ public abstract class Payload : ZPackItem {
 	/// <summary>
 	/// Represents an empty payload.
 	/// </summary>
-	public static readonly Payload Empty = new TextPayload(); 
+	public static readonly Payload Empty = new TextPayload();
 }

@@ -8,8 +8,7 @@ namespace ZPackDotNet;
 public sealed class GroupChoice :
 		ZPackItem,
 		IContentsItem,
-		ICollection<GroupBase>,
-		IEnumerable<IContentsItem> {
+		ICollection<GroupBase> {
 	private readonly List<GroupBase> _groups = [];
 
 	/// <inheritdoc/>
@@ -27,6 +26,22 @@ public sealed class GroupChoice :
 
 	/// <inheritdoc/>
 	public sealed override string Tag => "groupChoice";
+
+	/// <summary>
+	/// Gets or sets the item at the selected index.
+	/// </summary>
+	/// <param name="i">The index to select.</param>
+	/// <returns>The item at index <paramref name="i"/>.</returns>
+	public GroupBase this[int i] {
+		get => _groups[i];
+		set => _groups[i] = value;
+	}
+
+	/// <inheritdoc cref="this[int]"/>
+	public GroupBase this[Index i] {
+		get => _groups[i];
+		set => _groups[i] = value;
+	}
 
 	/// <summary>
 	/// Creates a new instance of the <see cref="GroupChoice"/>.
@@ -51,10 +66,6 @@ public sealed class GroupChoice :
 	}
 
 	IEnumerator IEnumerable.GetEnumerator() {
-		return GetEnumerator();
-	}
-
-	IEnumerator<IContentsItem> IEnumerable<IContentsItem>.GetEnumerator() {
 		return GetEnumerator();
 	}
 

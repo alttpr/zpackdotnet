@@ -9,8 +9,7 @@ namespace ZPackDotNet;
 public abstract class GroupBase :
 		ZPackItem,
 		IContentsItem,
-		IEnumerable<IGroupItem>,
-		IEnumerable<IContentsItem> {
+		IEnumerable<IGroupItem> {
 	/// <inheritdoc/>
 	public sealed override string? Name { get; set; }
 
@@ -32,10 +31,6 @@ public abstract class GroupBase :
 	public abstract IEnumerator<IGroupItem> GetEnumerator();
 
 	IEnumerator IEnumerable.GetEnumerator() {
-		return GetEnumerator();
-	}
-
-	IEnumerator<IContentsItem> IEnumerable<IContentsItem>.GetEnumerator() {
 		return GetEnumerator();
 	}
 }

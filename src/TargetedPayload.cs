@@ -36,7 +36,7 @@ public class TargetedPayload :
 
 	// prevent extending this class
 #pragma warning disable CS8618 // allow null, because this is just a dummy
-	private protected TargetedPayload() {}
+	private protected TargetedPayload() { }
 #pragma warning restore
 
 	/// <summary>
