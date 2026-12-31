@@ -13,7 +13,7 @@
 
   <xs:simpleType name="FilePathBaseType">
     <xs:restriction base="xs:token">
-      <!--
+    <!--
 
       (                                    // first chunk
         \.{1,2}                            // allows leading dots but not by themselves

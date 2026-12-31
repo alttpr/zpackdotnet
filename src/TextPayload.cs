@@ -3,7 +3,7 @@
 /// <summary>
 /// Represents a &lt;text&gt; payload.
 /// </summary>
-public class TextPayload : Payload {
+public class TextPayload : ZPackPayload {
 	/// <inheritdoc/>
 	public sealed override string Tag => "text";
 

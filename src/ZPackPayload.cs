@@ -11,7 +11,7 @@
 /// <item><see cref="TextPayload"/></item>
 /// </list>
 /// </remarks>
-public abstract class Payload : ZPackItem {
+public abstract class ZPackPayload : ZPackItem {
 	/// <summary>
 	/// Gets or sets the name of the author who created this payload
 	/// that will populate the <c>author</c> attribute of its element.
@@ -33,7 +33,7 @@ public abstract class Payload : ZPackItem {
 	}
 
 	// prevent directly extending this type.
-	private protected Payload() : base() { }
+	private protected ZPackPayload() : base() { }
 
 	/// <summary>
 	/// Creates the element representing this item in the manifest.
@@ -61,7 +61,7 @@ public abstract class Payload : ZPackItem {
 	/// </summary>
 	/// <typeparam name="T">The payload type to cast to.</typeparam>
 	/// <returns>This instance as type <typeparamref name="T"/>.</returns>
-	public T GetAsType<T>() where T : Payload {
+	public T GetAsType<T>() where T : ZPackPayload {
 		T? casted = this as T;
 
 		if (casted is null) {
@@ -74,5 +74,5 @@ public abstract class Payload : ZPackItem {
 	/// <summary>
 	/// Represents an empty payload.
 	/// </summary>
-	public static readonly Payload Empty = new TextPayload();
+	public static readonly ZPackPayload Empty = new TextPayload();
 }

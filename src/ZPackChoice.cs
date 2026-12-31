@@ -5,16 +5,16 @@ namespace ZPackDotNet;
 /// <summary>
 /// Represents a &lt;choice&gt; element.
 /// </summary>
-public class Choice :
+public class ZPackChoice :
 		ZPackItem,
 		IHasTarget,
-		IContentsItem,
-		IGroupItem,
-		ICollection<Payload> {
-	private readonly List<Payload> _items = [];
+		IZPackContentsItem,
+		IZPackGroupItem,
+		ICollection<ZPackPayload> {
+	private readonly List<ZPackPayload> _items = [];
 
 	/// <inheritdoc />
-	public PayloadTarget Target { get; }
+	public ZPackTarget Target { get; }
 
 	/// <inheritdoc/>
 	public sealed override string? Name { get; set; }
@@ -23,10 +23,10 @@ public class Choice :
 	public sealed override Dictionary<XName, string> ExtensionAttributes { get; } = CreateExtensionDictionary();
 
 	/// <summary>
-	/// Creates a new instance of the <see cref="Choice"/> type with the specified target.
+	/// Creates a new instance of the <see cref="ZPackChoice"/> type with the specified target.
 	/// </summary>
 	/// <param name="target">The payload target of this element.</param>
-	public Choice(PayloadTarget target) {
+	public ZPackChoice(ZPackTarget target) {
 		Target = target;
 	}
 
@@ -35,20 +35,20 @@ public class Choice :
 	/// </summary>
 	public int Count => _items.Count;
 
-	bool ICollection<Payload>.IsReadOnly => false;
+	bool ICollection<ZPackPayload>.IsReadOnly => false;
 
 	/// <summary>
 	/// Gets or sets the item at the selected index.
 	/// </summary>
 	/// <param name="i">The index to select.</param>
 	/// <returns>The item at index <paramref name="i"/>.</returns>
-	public Payload this[int i] {
+	public ZPackPayload this[int i] {
 		get => _items[i];
 		set => _items[i] = value;
 	}
 
 	/// <inheritdoc cref="this[int]"/>
-	public Payload this[Index i] {
+	public ZPackPayload this[Index i] {
 		get => _items[i];
 		set => _items[i] = value;
 	}
@@ -70,7 +70,7 @@ public class Choice :
 	public XElement CreateTargetedElement() {
 		XElement element = new(ZPackStandard.Contents_Choice);
 
-		foreach (Payload child in _items) {
+		foreach (ZPackPayload child in _items) {
 			element.Add(child.CreateElement());
 		}
 
@@ -82,7 +82,7 @@ public class Choice :
 	}
 
 	/// <inheritdoc />
-	public IEnumerator<Payload> GetEnumerator() {
+	public IEnumerator<ZPackPayload> GetEnumerator() {
 		return _items.GetEnumerator();
 	}
 
@@ -95,12 +95,12 @@ public class Choice :
 	/// </summary>
 	/// <param name="item">The item to locate.</param>
 	/// <returns><see langword="true"/> if the item is found; otherwise, <see langword="false"/>.</returns>
-	public bool Contains(Payload item) {
+	public bool Contains(ZPackPayload item) {
 		return _items.Contains(item);
 	}
 
 	/// <inheritdoc />
-	public void CopyTo(Payload[] array, int arrayIndex) {
+	public void CopyTo(ZPackPayload[] array, int arrayIndex) {
 		_items.CopyTo(array, arrayIndex);
 	}
 
@@ -108,7 +108,7 @@ public class Choice :
 	/// Adds an item to the collection
 	/// </summary>
 	/// <param name="item">The item to add.</param>
-	public void Add(Payload item) {
+	public void Add(ZPackPayload item) {
 		_items.Add(item);
 	}
 
@@ -120,7 +120,7 @@ public class Choice :
 	/// if the item was removed.
 	/// <see langword="false"/> if the item was not removed or was not present.
 	/// </returns>
-	public bool Remove(Payload item) {
+	public bool Remove(ZPackPayload item) {
 		return _items.Remove(item);
 	}
 
@@ -128,7 +128,7 @@ public class Choice :
 	/// Removes all instances of a particular item from this collection.
 	/// </summary>
 	/// <param name="item">The item to remove.</param>
-	public void RemoveAll(Payload item) {
+	public void RemoveAll(ZPackPayload item) {
 		_items.RemoveAll(o => ReferenceEquals(o, item));
 	}
 

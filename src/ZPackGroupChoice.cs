@@ -5,11 +5,11 @@ namespace ZPackDotNet;
 /// <summary>
 /// Represents a &lt;groupChoice&gt; element.
 /// </summary>
-public sealed class GroupChoice :
+public sealed class ZPackGroupChoice :
 		ZPackItem,
-		IContentsItem,
-		ICollection<GroupBase> {
-	private readonly List<GroupBase> _groups = [];
+		IZPackContentsItem,
+		ICollection<ZPackGroupBase> {
+	private readonly List<ZPackGroupBase> _groups = [];
 
 	/// <inheritdoc/>
 	public sealed override string? Name { get; set; }
@@ -22,7 +22,7 @@ public sealed class GroupChoice :
 	/// </summary>
 	public int Count => _groups.Count;
 
-	bool ICollection<GroupBase>.IsReadOnly => false;
+	bool ICollection<ZPackGroupBase>.IsReadOnly => false;
 
 	/// <inheritdoc/>
 	public sealed override string Tag => "groupChoice";
@@ -32,27 +32,27 @@ public sealed class GroupChoice :
 	/// </summary>
 	/// <param name="i">The index to select.</param>
 	/// <returns>The item at index <paramref name="i"/>.</returns>
-	public GroupBase this[int i] {
+	public ZPackGroupBase this[int i] {
 		get => _groups[i];
 		set => _groups[i] = value;
 	}
 
 	/// <inheritdoc cref="this[int]"/>
-	public GroupBase this[Index i] {
+	public ZPackGroupBase this[Index i] {
 		get => _groups[i];
 		set => _groups[i] = value;
 	}
 
 	/// <summary>
-	/// Creates a new instance of the <see cref="GroupChoice"/>.
+	/// Creates a new instance of the <see cref="ZPackGroupChoice"/>.
 	/// </summary>
-	public GroupChoice() : base() { }
+	public ZPackGroupChoice() : base() { }
 
 	/// <inheritdoc/>
 	public XElement CreateContentsElement() {
 		XElement element = new(ZPackStandard.Contents_GroupChoice);
 
-		foreach (GroupBase item in _groups) {
+		foreach (ZPackGroupBase item in _groups) {
 			element.Add(item.CreateContentsElement());
 		}
 
@@ -61,7 +61,7 @@ public sealed class GroupChoice :
 	}
 
 	/// <inheritdoc/>
-	public IEnumerator<GroupBase> GetEnumerator() {
+	public IEnumerator<ZPackGroupBase> GetEnumerator() {
 		return _groups.GetEnumerator();
 	}
 
@@ -74,12 +74,12 @@ public sealed class GroupChoice :
 	/// </summary>
 	/// <param name="group">The group to locate.</param>
 	/// <returns><see langword="true"/> if the group is found; otherwise, <see langword="false"/>.</returns>
-	public bool Contains(GroupBase group) {
+	public bool Contains(ZPackGroupBase group) {
 		return _groups.Contains(group);
 	}
 
 	/// <inheritdoc/>
-	public void CopyTo(GroupBase[] array, int arrayIndex) {
+	public void CopyTo(ZPackGroupBase[] array, int arrayIndex) {
 		_groups.CopyTo(array, arrayIndex);
 	}
 
@@ -87,7 +87,7 @@ public sealed class GroupChoice :
 	/// Adds a group to the collection
 	/// </summary>
 	/// <param name="group">The group to add.</param>
-	public void Add(GroupBase group) {
+	public void Add(ZPackGroupBase group) {
 		_groups.Add(group);
 	}
 
@@ -99,7 +99,7 @@ public sealed class GroupChoice :
 	/// if the group was removed.
 	/// <see langword="false"/> if the group was not removed or was not present.
 	/// </returns>
-	public bool Remove(GroupBase group) {
+	public bool Remove(ZPackGroupBase group) {
 		return _groups.Remove(group);
 	}
 
@@ -107,7 +107,7 @@ public sealed class GroupChoice :
 	/// Removes all instances of a particular group from this collection.
 	/// </summary>
 	/// <param name="group">The group to remove.</param>
-	public void RemoveAll(GroupBase group) {
+	public void RemoveAll(ZPackGroupBase group) {
 		_groups.RemoveAll(o => ReferenceEquals(o, group));
 	}
 

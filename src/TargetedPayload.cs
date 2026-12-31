@@ -6,8 +6,8 @@
 public class TargetedPayload :
 		ZPackItem,
 		IHasTarget,
-		IContentsItem,
-		IGroupItem {
+		IZPackContentsItem,
+		IZPackGroupItem {
 	/// <inheritdoc/>
 	public override string? Name {
 		get => Payload.Name;
@@ -23,7 +23,7 @@ public class TargetedPayload :
 	/// <summary>
 	/// Gets this instance's underlying payload.
 	/// </summary>
-	public virtual Payload Payload { get; }
+	public virtual ZPackPayload Payload { get; }
 
 	/// <inheritdoc/>
 	public override Dictionary<XName, string> ExtensionAttributes => Payload.ExtensionAttributes;
@@ -32,7 +32,7 @@ public class TargetedPayload :
 	public override string Tag => Payload.Tag;
 
 	/// <inheritdoc />
-	public PayloadTarget Target { get; internal init; }
+	public ZPackTarget Target { get; internal init; }
 
 	// prevent extending this class
 #pragma warning disable CS8618 // allow null, because this is just a dummy
@@ -45,7 +45,7 @@ public class TargetedPayload :
 	/// </summary>
 	/// <param name="payload">The payload item.</param>
 	/// <param name="target">The target of the payload.</param>
-	public TargetedPayload(Payload payload, PayloadTarget target) {
+	public TargetedPayload(ZPackPayload payload, ZPackTarget target) {
 		Payload = payload;
 		Target = target;
 	}
@@ -76,13 +76,13 @@ public class TargetedPayload :
 	/// <summary>
 	/// Implicit conversion 
 	/// </summary>
-	public static implicit operator Payload(TargetedPayload item) => item.Payload;
+	public static implicit operator ZPackPayload(TargetedPayload item) => item.Payload;
 }
 
 /// <summary>
 /// Represents a payload with a target.
 /// </summary>
-public sealed class TargetedPayload<T> : TargetedPayload where T : Payload {
+public sealed class TargetedPayload<T> : TargetedPayload where T : ZPackPayload {
 	/// <inheritdoc/>
 	public override T Payload { get; }
 
@@ -90,8 +90,8 @@ public sealed class TargetedPayload<T> : TargetedPayload where T : Payload {
 	/// Creates a new instance of the <see cref="TargetedPayload{T}"/> type
 	/// with the specified payload and target.
 	/// </summary>
-	/// <inheritdoc cref="TargetedPayload(Payload, PayloadTarget)" path="param"/>
-	public TargetedPayload(T payload, PayloadTarget target) : base() {
+	/// <inheritdoc cref="TargetedPayload(ZPackPayload, ZPackTarget)" path="param"/>
+	public TargetedPayload(T payload, ZPackTarget target) : base() {
 		Payload = payload;
 		Target = target;
 	}

@@ -6,7 +6,7 @@ namespace ZPackDotNet;
 /// <summary>
 /// Represents a &lt;hex&gt; element.
 /// </summary>
-public class HexPayload : Payload {
+public class HexPayload : ZPackPayload {
 	/// <inheritdoc/>
 	public sealed override string Tag => "hex";
 

@@ -6,10 +6,10 @@ namespace ZPackDotNet;
 /// Base class for &lt;group&gt; elements.
 /// This class is abtract.
 /// </summary>
-public abstract class GroupBase :
+public abstract class ZPackGroupBase :
 		ZPackItem,
-		IContentsItem,
-		IEnumerable<IGroupItem> {
+		IZPackContentsItem,
+		IEnumerable<IZPackGroupItem> {
 	/// <inheritdoc/>
 	public sealed override string? Name { get; set; }
 
@@ -19,7 +19,7 @@ public abstract class GroupBase :
 	/// <summary>
 	/// Instantiantes a new instance of this type.
 	/// </summary>
-	protected GroupBase() : base() { } // make empty .ctor accessible
+	protected ZPackGroupBase() : base() { } // make empty .ctor accessible
 
 	/// <inheritdoc/>
 	public sealed override string Tag => "group";
@@ -28,7 +28,7 @@ public abstract class GroupBase :
 	public abstract XElement CreateContentsElement();
 
 	/// <inheritdoc/>
-	public abstract IEnumerator<IGroupItem> GetEnumerator();
+	public abstract IEnumerator<IZPackGroupItem> GetEnumerator();
 
 	IEnumerator IEnumerable.GetEnumerator() {
 		return GetEnumerator();

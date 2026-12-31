@@ -7,7 +7,7 @@ public interface IHasTarget : IZPackItem {
 	/// <summary>
 	/// Gets the target of this item.
 	/// </summary>
-	public PayloadTarget Target { get; }
+	public ZPackTarget Target { get; }
 
 	/// <summary>
 	/// Creates the element with <c>target</c> attribute

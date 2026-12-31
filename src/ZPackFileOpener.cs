@@ -195,7 +195,7 @@ internal static class ZPackFileOpener {
 
 			if (itemName == ZPackStandard.Contents_File) {
 				if (TryCreateFilePayload(package, item, out FilePayload? payload, out error)) {
-					if (TryGetTarget(item, out PayloadTarget? target, out error)) {
+					if (TryGetTarget(item, out ZPackTarget? target, out error)) {
 						package._contents.Add(new TargetedPayload<FilePayload>(payload, target));
 						continue;
 					}
@@ -203,7 +203,7 @@ internal static class ZPackFileOpener {
 
 			} else if (itemName == ZPackStandard.Contents_Hex) {
 				if (TryCreateHexPayload(item, out HexPayload? payload, out error)) {
-					if (TryGetTarget(item, out PayloadTarget? target, out error)) {
+					if (TryGetTarget(item, out ZPackTarget? target, out error)) {
 						package._contents.Add(new TargetedPayload<HexPayload>(payload, target));
 						continue;
 					}
@@ -211,26 +211,26 @@ internal static class ZPackFileOpener {
 
 			} else if (itemName == ZPackStandard.Contents_Text) {
 				if (TryCreateTextPayload(item, out TextPayload? payload, out error)) {
-					if (TryGetTarget(item, out PayloadTarget? target, out error)) {
+					if (TryGetTarget(item, out ZPackTarget? target, out error)) {
 						package._contents.Add(new TargetedPayload<TextPayload>(payload, target));
 						continue;
 					}
 				}
 
 			} else if (itemName == ZPackStandard.Contents_Choice) {
-				if (TryParseChoice(package, item, out Choice? choiceObj, out error)) {
+				if (TryParseChoice(package, item, out ZPackChoice? choiceObj, out error)) {
 					package._contents.Add(choiceObj);
 					continue;
 				}
 
 			} else if (itemName == ZPackStandard.Contents_Group) {
-				if (TryParseGroup(package, item, out Group? groupObj, out error)) {
+				if (TryParseGroup(package, item, out ZPackGroup? groupObj, out error)) {
 					package._contents.Add(groupObj);
 					continue;
 				}
 
 			} else if (itemName == ZPackStandard.Contents_GroupChoice) {
-				if (TryParseGroupChoice(package, item, out GroupChoice? groupChoiceObj, out error)) {
+				if (TryParseGroupChoice(package, item, out ZPackGroupChoice? groupChoiceObj, out error)) {
 					package._contents.Add(groupChoiceObj);
 					continue;
 				}
@@ -250,8 +250,8 @@ internal static class ZPackFileOpener {
 		return $"unrecognized contents element: {elem.Name} | {elem}";
 	}
 
-	private static bool TryParseChoice(ZPackPackage package, XElement choiceElement, [NotNullWhen(true)] out Choice? choiceObj, [NotNullWhen(false)] out string? error) {
-		if (!TryGetTarget(choiceElement, out PayloadTarget? choiceTarget, out error)) {
+	private static bool TryParseChoice(ZPackPackage package, XElement choiceElement, [NotNullWhen(true)] out ZPackChoice? choiceObj, [NotNullWhen(false)] out string? error) {
+		if (!TryGetTarget(choiceElement, out ZPackTarget? choiceTarget, out error)) {
 			choiceObj = null;
 			return false;
 		}
@@ -306,7 +306,7 @@ internal static class ZPackFileOpener {
 		return true;
 	}
 
-	private static bool TryParseGroup(ZPackPackage package, XElement groupElement, [NotNullWhen(true)] out Group? groupObj, [NotNullWhen(false)] out string? error) {
+	private static bool TryParseGroup(ZPackPackage package, XElement groupElement, [NotNullWhen(true)] out ZPackGroup? groupObj, [NotNullWhen(false)] out string? error) {
 		groupObj = new() {
 			Name = groupElement.GetNameAttribute()
 		};
@@ -316,7 +316,7 @@ internal static class ZPackFileOpener {
 
 			if (groupItemName == ZPackStandard.Contents_File) {
 				if (TryCreateFilePayload(package, groupItem, out FilePayload? payload, out error)) {
-					if (TryGetTarget(groupItem, out PayloadTarget? target, out error)) {
+					if (TryGetTarget(groupItem, out ZPackTarget? target, out error)) {
 						groupObj.Add(new TargetedPayload<FilePayload>(payload, target));
 						continue;
 					}
@@ -324,7 +324,7 @@ internal static class ZPackFileOpener {
 
 			} else if (groupItemName == ZPackStandard.Contents_Hex) {
 				if (TryCreateHexPayload(groupItem, out HexPayload? payload, out error)) {
-					if (TryGetTarget(groupItem, out PayloadTarget? target, out error)) {
+					if (TryGetTarget(groupItem, out ZPackTarget? target, out error)) {
 						groupObj.Add(new TargetedPayload<HexPayload>(payload, target));
 						continue;
 					}
@@ -332,13 +332,13 @@ internal static class ZPackFileOpener {
 
 			} else if (groupItemName == ZPackStandard.Contents_Text) {
 				if (TryCreateTextPayload(groupItem, out TextPayload? payload, out error)) {
-					if (TryGetTarget(groupItem, out PayloadTarget? target, out error)) {
+					if (TryGetTarget(groupItem, out ZPackTarget? target, out error)) {
 						groupObj.Add(new TargetedPayload<TextPayload>(payload, target));
 						continue;
 					}
 				}
 			} else if (groupItemName == ZPackStandard.Contents_Choice) {
-				if (TryParseChoice(package, groupItem, out Choice? choiceObj, out error)) {
+				if (TryParseChoice(package, groupItem, out ZPackChoice? choiceObj, out error)) {
 					groupObj.Add(choiceObj);
 					continue;
 				}
@@ -361,7 +361,7 @@ internal static class ZPackFileOpener {
 		return true;
 	}
 
-	private static bool TryParseGroupChoice(ZPackPackage package, XElement groupChoiceElement, [NotNullWhen(true)] out GroupChoice? groupChoiceObj, [NotNullWhen(false)] out string? error) {
+	private static bool TryParseGroupChoice(ZPackPackage package, XElement groupChoiceElement, [NotNullWhen(true)] out ZPackGroupChoice? groupChoiceObj, [NotNullWhen(false)] out string? error) {
 		groupChoiceObj = new() {
 			Name = groupChoiceElement.GetNameAttribute(),
 		};
@@ -378,7 +378,7 @@ internal static class ZPackFileOpener {
 				error = "groupChoice elements must not contain choice elements.";
 
 			} else if (groupChoiceItemName == ZPackStandard.Contents_Group) {
-				if (TryParseGroup(package, groupChoiceItem, out Group? groupObj, out error)) {
+				if (TryParseGroup(package, groupChoiceItem, out ZPackGroup? groupObj, out error)) {
 					groupChoiceObj.Add(groupObj);
 					continue;
 				}
@@ -445,11 +445,11 @@ internal static class ZPackFileOpener {
 		return false;
 	}
 
-	private static bool TryGetTarget(XElement element, [NotNullWhen(true)] out PayloadTarget? target, [NotNullWhen(false)] out string? error) {
+	private static bool TryGetTarget(XElement element, [NotNullWhen(true)] out ZPackTarget? target, [NotNullWhen(false)] out string? error) {
 		if (element.Attribute(ZPackStandard.Payload_Target) is XAttribute targetName) {
 			string targ = targetName.Value;
 
-			if (PayloadTarget.IsValidTargetName(targ, out error)) {
+			if (ZPackTarget.IsValidTargetName(targ, out error)) {
 				target = new(targ, true);
 				return true;
 

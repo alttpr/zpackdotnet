@@ -7,7 +7,7 @@ namespace ZPackDotNet;
 /// <summary>
 /// Represents a payload item target.
 /// </summary>
-public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarget> {
+public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 	/// <summary>
 	/// The case-sensitive target name.
 	/// </summary>
@@ -22,19 +22,19 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 	private readonly int _hashcode;
 
 	/// <summary>
-	/// Creates a new instance of the <see cref="PayloadTarget"/> type
+	/// Creates a new instance of the <see cref="ZPackTarget"/> type
 	/// with the given target name.
 	/// </summary>
 	/// <param name="targetName">The target name.</param>
 	/// <exception cref="ZPackException">If the name is not spec-compliant.</exception>
-	public PayloadTarget(string targetName) {
+	public ZPackTarget(string targetName) {
 		ThrowIfBadName(targetName);
 
 		Name = targetName;
 	}
 
 	// internal .ctor for pre-validated names
-	internal PayloadTarget(string targetName, bool _) {
+	internal ZPackTarget(string targetName, bool _) {
 		Name = targetName;
 	}
 
@@ -103,7 +103,7 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 			return true;
 		}
 
-		if (other is PayloadTarget target) {
+		if (other is ZPackTarget target) {
 			return Name.Equals(target.Name);
 		}
 
@@ -112,7 +112,7 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 
 	/// <inheritdoc/>
 	[OverloadResolutionPriority(5)]
-	public bool Equals(PayloadTarget? other) {
+	public bool Equals(ZPackTarget? other) {
 		if (ReferenceEquals(this, other)) {
 			return true;
 		}
@@ -124,7 +124,7 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 		return false;
 	}
 
-	int IComparable<PayloadTarget>.CompareTo(PayloadTarget? other) {
+	int IComparable<ZPackTarget>.CompareTo(ZPackTarget? other) {
 		return Name.CompareTo(other?.Name);
 	}
 
@@ -135,7 +135,7 @@ public class PayloadTarget : IEquatable<PayloadTarget>, IComparable<PayloadTarge
 	/// Do not allow this target to reach the manifest.
 	/// </para>
 	/// </summary>
-	public static readonly PayloadTarget Nowhere = new("zpack.null");
+	public static readonly ZPackTarget Nowhere = new("zpack.null");
 
 	private static TargetNameResult TestTargetName(string name) {
 		if (string.IsNullOrWhiteSpace(name)) {

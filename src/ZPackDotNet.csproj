@@ -15,6 +15,8 @@
     <Description>.NET library for managing ZPack.</Description>
     <RepositoryUrl>https://github.com/alttpr/zpackdotnet</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Authors>kan</Authors>
+    <PackageTags>randomizer</PackageTags>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
@@ -24,6 +26,14 @@
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
   </PropertyGroup>
+  
+  <ItemGroup>
+    <None Include="..\README.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+  </ItemGroup>
+
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
     <IsAotCompatible>False</IsAotCompatible>

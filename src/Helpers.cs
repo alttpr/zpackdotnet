@@ -27,7 +27,7 @@ internal static class Helpers {
 			}
 		}
 
-		public void SetTarget(PayloadTarget target) {
+		public void SetTarget(ZPackTarget target) {
 			element.SetAttributeValue(ZPackStandard.Payload_Target, target.Name);
 		}
 

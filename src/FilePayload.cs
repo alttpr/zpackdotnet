@@ -3,7 +3,7 @@
 /// <summary>
 /// Represents any &lt;file&gt; element.
 /// </summary>
-public class FilePayload : Payload {
+public class FilePayload : ZPackPayload {
 	/// <inheritdoc/>
 	public sealed override string Tag => "file";
 
