@@ -1,15 +1,18 @@
-﻿namespace ZPackDotNet;
+﻿using System.Diagnostics;
+
+namespace ZPackDotNet;
 
 /// <summary>
 /// Represents a payload with a target.
 /// </summary>
+[DebuggerDisplay("{DebuggerDisplay(),nq}")]
 public class TargetedPayload :
 		ZPackItem,
 		IHasTarget,
 		IZPackContentsItem,
 		IZPackGroupItem {
 	/// <inheritdoc/>
-	public override string? Name {
+	public sealed override string? Name {
 		get => Payload.Name;
 		set => Payload.Name = value;
 	}
@@ -26,13 +29,20 @@ public class TargetedPayload :
 	public virtual ZPackPayload Payload { get; }
 
 	/// <inheritdoc/>
-	public override Dictionary<XName, string> ExtensionAttributes => Payload.ExtensionAttributes;
+	public sealed override Dictionary<XName, string> ExtensionAttributes => Payload.ExtensionAttributes;
 
 	/// <inheritdoc/>
-	public override string Tag => Payload.Tag;
+	public sealed override string Tag => Payload.Tag;
 
 	/// <inheritdoc />
-	public ZPackTarget Target { get; internal init; }
+	public ZPackTarget Target { get; private protected init; }
+
+	/// <summary>
+	/// Gets the string name of the target.
+	/// </summary>
+	public string TargetName => Target.Name;
+
+	private string DebuggerDisplay() => $"<{Payload.Tag} target=\"{Target.Name}\">";
 
 	// prevent extending this class
 #pragma warning disable CS8618 // allow null, because this is just a dummy
@@ -46,6 +56,8 @@ public class TargetedPayload :
 	/// <param name="payload">The payload item.</param>
 	/// <param name="target">The target of the payload.</param>
 	public TargetedPayload(ZPackPayload payload, ZPackTarget target) {
+		ArgumentNullException.ThrowIfNull(payload);
+		ArgumentNullException.ThrowIfNull(target);
 		Payload = payload;
 		Target = target;
 	}
@@ -74,7 +86,7 @@ public class TargetedPayload :
 	}
 
 	/// <summary>
-	/// Implicit conversion 
+	/// Implicit conversion to underlying payload.
 	/// </summary>
 	public static implicit operator ZPackPayload(TargetedPayload item) => item.Payload;
 }
@@ -92,12 +104,14 @@ public sealed class TargetedPayload<T> : TargetedPayload where T : ZPackPayload 
 	/// </summary>
 	/// <inheritdoc cref="TargetedPayload(ZPackPayload, ZPackTarget)" path="param"/>
 	public TargetedPayload(T payload, ZPackTarget target) : base() {
+		ArgumentNullException.ThrowIfNull(payload);
+		ArgumentNullException.ThrowIfNull(target);
 		Payload = payload;
 		Target = target;
 	}
 
 	/// <summary>
-	/// Implicit conversion 
+	/// Implicit conversion to underlying payload.
 	/// </summary>
 	public static implicit operator T(TargetedPayload<T> item) => item.Payload;
 }

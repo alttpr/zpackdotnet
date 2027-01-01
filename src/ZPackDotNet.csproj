@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionPrefix>1.1.0</VersionPrefix>
     <AssemblyTitle>ZPackDotNet</AssemblyTitle>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
     <Title>ZPack.NET</Title>
@@ -34,10 +34,6 @@
       <PackagePath>\</PackagePath>
     </None>
   </ItemGroup>
-
-  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <IsAotCompatible>False</IsAotCompatible>
-  </PropertyGroup>
 
   <ItemGroup>
     <None Remove="zpack.xsd" />

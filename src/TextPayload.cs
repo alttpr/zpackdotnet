@@ -1,4 +1,6 @@
-﻿namespace ZPackDotNet;
+﻿using System.Diagnostics.CodeAnalysis;
+
+namespace ZPackDotNet;
 
 /// <summary>
 /// Represents a &lt;text&gt; payload.
@@ -10,11 +12,15 @@ public class TextPayload : ZPackPayload {
 	/// <summary>
 	/// Gets or sets the string contents of this instance.
 	/// </summary>
-	public string Content { get; set; }
+	[AllowNull]
+	public string Content {
+		get;
+		set => field = value ?? string.Empty;
+	}
 
 	/// <summary>
 	/// Creates a new instance of the <see cref="TextPayload"/> type
-	/// with the empty string as its content.
+	/// with an empty string as its content.
 	/// </summary>
 	public TextPayload() {
 		Content = string.Empty;

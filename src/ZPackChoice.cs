@@ -27,11 +27,12 @@ public class ZPackChoice :
 	/// </summary>
 	/// <param name="target">The payload target of this element.</param>
 	public ZPackChoice(ZPackTarget target) {
+		ArgumentNullException.ThrowIfNull(target);
 		Target = target;
 	}
 
 	/// <summary>
-	/// Returns the number of items in this collection.
+	/// Gets the number of items contained in this collection.
 	/// </summary>
 	public int Count => _items.Count;
 
@@ -96,6 +97,8 @@ public class ZPackChoice :
 	/// <param name="item">The item to locate.</param>
 	/// <returns><see langword="true"/> if the item is found; otherwise, <see langword="false"/>.</returns>
 	public bool Contains(ZPackPayload item) {
+		ArgumentNullException.ThrowIfNull(item);
+
 		return _items.Contains(item);
 	}
 
@@ -109,6 +112,8 @@ public class ZPackChoice :
 	/// </summary>
 	/// <param name="item">The item to add.</param>
 	public void Add(ZPackPayload item) {
+		ArgumentNullException.ThrowIfNull(item);
+
 		_items.Add(item);
 	}
 
@@ -121,6 +126,8 @@ public class ZPackChoice :
 	/// <see langword="false"/> if the item was not removed or was not present.
 	/// </returns>
 	public bool Remove(ZPackPayload item) {
+		ArgumentNullException.ThrowIfNull(item);
+
 		return _items.Remove(item);
 	}
 
@@ -129,6 +136,8 @@ public class ZPackChoice :
 	/// </summary>
 	/// <param name="item">The item to remove.</param>
 	public void RemoveAll(ZPackPayload item) {
+		ArgumentNullException.ThrowIfNull(item);
+
 		_items.RemoveAll(o => ReferenceEquals(o, item));
 	}
 

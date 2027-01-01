@@ -28,6 +28,13 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 
 	private static readonly XName s_xmlns = "xmlns";
 
+	private static readonly FileStreamOptions s_zipOptions = new() {
+		Mode = FileMode.Create,
+		Access = FileAccess.ReadWrite,
+		Share = FileShare.None,
+		Options = FileOptions.DeleteOnClose
+	};
+
 	/// <summary>
 	/// Gets the string representing the ZPack version this instance is built with.
 	/// </summary>
@@ -36,7 +43,15 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <summary>
 	/// Gets or sets the name of this package.
 	/// </summary>
-	public string PackageName { get; set; }
+	public string PackageName {
+		get => _packageName;
+		set {
+			ThrowIfBadPackageName(value);
+			_packageName = value;
+		}
+	}
+
+	private string _packageName;
 
 	/// <summary>
 	/// Gets or sets the individual(s) who compiled this package.
@@ -60,7 +75,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	public string? PackageGame { get; set; }
 
 	/// <summary>
-	/// Gets the dictionary matching matching prefixes to extension namespaces.
+	/// Gets the dictionary matching prefixes to extension namespaces.
 	/// </summary>
 	public Dictionary<string, XNamespace> ExtensionNamespaces { get; init; } = [];
 
@@ -73,26 +88,36 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	internal readonly Dictionary<string, ZPackAsset> _assets = [];
 
 	/// <summary>
+	/// Gets the number of children contained in the contents element.
+	/// </summary>
+	public int ContentsCount => _contents.Count;
+
+	/// <summary>
+	/// Gets the number of assets contained in this package.
+	/// </summary>
+	public int AssetsCount => _assets.Count;
+
+	/// <summary>
 	/// Creates a new instance of the <see cref="ZPackPackage"/> type
 	/// with the specified name.
 	/// </summary>
 	/// <param name="name">The name of this package.</param>
 	/// <exception cref="ZPackException">If a null, empty, or white-space only name is given.</exception>
 	public ZPackPackage(string name) {
-		ThrowIfBadName(name);
-		PackageName = name;
+		ThrowIfBadPackageName(name);
+		_packageName = name;
 	}
 
 	/// <summary>
 	/// Internal .ctor for pre-validated names.
 	/// </summary>
 	internal ZPackPackage(string name, bool _) {
-		PackageName = name;
+		_packageName = name;
 	}
 
 	/// <inheritdoc/>
 	public override string ToString() {
-		return PackageName;
+		return _packageName;
 	}
 
 	private XDocument CreateManifest() {
@@ -102,7 +127,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 		root.SetAttributeValue(ZPackStandard.ZPack_Version, ZPackVersion);
 		root.SetAttributeValue(s_xmlns, ZPackStandard.Namespace);
 
-		foreach (var (prefix, ns) in ExtensionNamespaces) {
+		foreach ((string prefix, XNamespace ns) in ExtensionNamespaces) {
 			root.SetAttributeValue(XNamespace.Xmlns + prefix, ns);
 		}
 
@@ -128,7 +153,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 			XElement tags = new(ZPackStandard.Meta_Properties);
 			meta.Add(tags);
 
-			foreach (var (tagName, tagValue) in CustomProperties) {
+			foreach ((string tagName, string tagValue) in CustomProperties) {
 				tags.Add(new XElement(tagName, tagValue));
 			}
 		}
@@ -137,7 +162,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 
 		XElement contents = new(ZPackStandard.Contents);
 
-		foreach (var item in _contents) {
+		foreach (IZPackContentsItem item in _contents) {
 			contents.Add(item.CreateContentsElement());
 		}
 
@@ -149,7 +174,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	}
 
 	[StackTraceHidden]
-	private static void ThrowIfBadName(string name) {
+	private static void ThrowIfBadPackageName(string name) {
 		if (string.IsNullOrWhiteSpace(name)) {
 			ZPackException.Throw("Packages must contain a non-empty package name.");
 		}
@@ -173,6 +198,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// otherwise, <see langword="false"/>.
 	/// </returns>
 	public bool TryAddAsset(ZPackAsset asset) {
+		ArgumentNullException.ThrowIfNull(asset);
 		return _assets.TryAdd(asset.AssetPath, asset);
 	}
 
@@ -193,6 +219,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// or <see langword="null"/> if the path was not in use.
 	/// </param>
 	public void SetAsset(ZPackAsset asset, out ZPackAsset? old) {
+		ArgumentNullException.ThrowIfNull(asset);
 		ref ZPackAsset? slot = ref CollectionsMarshal.GetValueRefOrAddDefault(_assets, asset.AssetPath, out _);
 		old = slot;
 		slot = asset;
@@ -212,6 +239,8 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <see langword="false"/> if the item was not removed or was not present.
 	/// </returns>
 	public bool RemoveExactAsset(ZPackAsset asset, out bool existed) {
+		ArgumentNullException.ThrowIfNull(asset);
+
 		existed = _assets.TryGetValue(asset.AssetPath, out ZPackAsset? occupant);
 
 		if (existed) {
@@ -234,6 +263,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <see langword="false"/> if the item was not removed or was not present.
 	/// </returns>
 	public bool RemoveAsset(string assetPath) {
+		ArgumentException.ThrowIfNullOrWhiteSpace(assetPath);
 		return _assets.Remove(assetPath);
 	}
 
@@ -243,6 +273,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <param name="assetPath">The asset path to be tested.</param>
 	/// <returns><see langword="true"/> if the path is used; otherwise, <see langword="false"/>.</returns>
 	public bool ContainsAssetPath(string assetPath) {
+		ArgumentException.ThrowIfNullOrWhiteSpace(assetPath);
 		return _assets.ContainsKey(assetPath);
 	}
 
@@ -256,6 +287,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// </param>
 	/// <returns><see langword="true"/> if the asset exists; otherwise, <see langword="false"/>.</returns>
 	public bool TryGetAsset(string assetPath, [NotNullWhen(true)] out ZPackAsset? asset) {
+		ArgumentException.ThrowIfNullOrWhiteSpace(assetPath);
 		return _assets.TryGetValue(assetPath, out asset);
 	}
 
@@ -266,6 +298,8 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <returns>The item at the specified path.</returns>
 	/// <exception cref="ZPackException">If the asset does not exist.</exception>
 	public ZPackAsset GetAsset(string assetPath) {
+		ArgumentException.ThrowIfNullOrWhiteSpace(assetPath);
+
 		if (!_assets.TryGetValue(assetPath, out ZPackAsset? asset)) {
 			ZPackException.Throw($"package does not contain asset: {assetPath}");
 		}
@@ -280,6 +314,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <returns>The item at the specified path.</returns>
 	/// <exception cref="ZPackException">If the asset does not exist.</exception>
 	public ZPackAsset GetAsset(FilePayload payload) {
+		ArgumentNullException.ThrowIfNull(payload);
 		return GetAsset(payload.AssetPath);
 	}
 
@@ -304,13 +339,14 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 		return false;
 	}
 
-	/// <inheritdoc cref="TryOpen(Stream, int, out ZPackPackage?, out string?)" path="//summary|//returns|//param[@name='stream' or @name='package']"/>
+	/// <inheritdoc cref="TryOpen(Stream, int, out ZPackPackage?, out string?)" path="//summary|//returns|//exception|//param[@name='stream' or @name='package']"/>
 	public static bool TryOpen(Stream stream, [NotNullWhen(true)] out ZPackPackage? package) {
 		return ZPackFileOpener.TryOpenSafe(stream, ZipBudget, out package, out _);
 	}
 
-	/// <inheritdoc cref="TryOpen(Stream, int, out ZPackPackage?, out string?)" path="//summary|//returns|//param[@name='stream' or @name='package' or @name='error']"/>
-	public static bool TryOpen(Stream stream,
+	/// <inheritdoc cref="TryOpen(Stream, int, out ZPackPackage?, out string?)" path="//summary|//returns|//exception|//param[@name='stream' or @name='package' or @name='error']"/>
+	public static bool TryOpen(
+			Stream stream,
 			[NotNullWhen(true)] out ZPackPackage? package,
 			[NotNullWhen(false)] out string? error) {
 		return ZPackFileOpener.TryOpenSafe(stream, ZipBudget, out package, out error);
@@ -332,14 +368,15 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// or a string explaining the failure that occurred.
 	/// </param>
 	/// <returns><see langword="true"/> if the stream contained a valid ZPack; otherwise, <see langword="false"/>.</returns>
+	/// <exception cref="ArgumentNullException"/>
 	/// <exception cref="ArgumentOutOfRangeException">If <paramref name="budget"/> is negative or zero.</exception>
+	/// <exception cref="InvalidDataException">If the ZIP archive is malformed.</exception>
 	public static bool TryOpen(
 			Stream stream,
 			int budget,
 			[NotNullWhen(true)] out ZPackPackage? package,
 			[NotNullWhen(false)] out string? error
 		) {
-
 		return ZPackFileOpener.TryOpenSafe(stream, budget, out package, out error);
 	}
 
@@ -349,7 +386,11 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <param name="stream">The stream to read.</param>
 	/// <returns>A new <see cref="ZPackPackage"/> with the manifest and assets of the zpack.</returns>
 	/// <exception cref="ZPackException">If the package is invalid</exception>
+	/// <exception cref="ArgumentNullException"/>
 	/// <exception cref="InvalidDataException">If the ZIP archive is malformed.</exception>
+	/// <exception cref="IOException"/>
+	/// <exception cref="FileNotFoundException"/>
+	/// <exception cref="UnauthorizedAccessException"/>
 	public static ZPackPackage Open(Stream stream) {
 		return ZPackFileOpener.TryOpenThrow(stream, ZipBudget);
 	}
@@ -360,7 +401,6 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <param name="stream">The stream to read.</param>
 	/// <param name="budget">The maximum number of bytes the stream is allowed decompress.</param>
 	/// <inheritdoc cref="Open(Stream)" path="//exception|//returns"/>
-	/// <exception cref="ArgumentOutOfRangeException">>If <paramref name="budget"/> is negative or zero.</exception>
 	public static ZPackPackage Open(Stream stream, int budget) {
 		return ZPackFileOpener.TryOpenThrow(stream, budget);
 	}
@@ -370,33 +410,32 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// </summary>
 	/// <param name="packagePath">The path of the file to save to.</param>
 	/// <exception cref="ZPackException">If the package is invalid.</exception>
+	/// <exception cref="ArgumentNullException"/>
+	/// <exception cref="IOException"/>
+	/// <exception cref="FileNotFoundException"/>
+	/// <exception cref="UnauthorizedAccessException"/>
 	public void Save(string packagePath) {
 		using FileStream stream = new(packagePath, FileMode.Create);
 		Save(stream);
 	}
 
-	private static readonly FileStreamOptions s_zipOptions = new() {
-		Mode = FileMode.Create,
-		Access = FileAccess.ReadWrite,
-		Share = FileShare.None,
-		Options = FileOptions.DeleteOnClose
-	};
-
 	/// <summary>
 	/// Writes this package to the specified stream.
 	/// </summary>
 	/// <param name="stream">The stream to write to.</param>
-	/// <exception cref="ZPackException">If the package is invalid.</exception>
+	/// <inheritdoc cref="Save(string)" path="//exception"/>
 	public void Save(Stream stream) {
+		ArgumentNullException.ThrowIfNull(stream);
+
 		//
 		// revalidate properties
 		//
 
-		ThrowIfBadName(PackageName);
+		ThrowIfBadPackageName(_packageName);
 		AssignPackageVersion(_packageVersion);
 
 		if (FindFirstDuplicatedTarget(_contents, []) is ZPackTarget duplicated) {
-			ZPackException.Throw($"The target '{duplicated.Name} is reused in a conflicting manner.");
+			ZPackException.Throw($"The target '{duplicated.Name}' is reused in a conflicting manner.");
 		}
 
 		//
@@ -417,7 +456,9 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 			// walk the tree to validate <file> payloads
 			//
 
-			ValidateFilesExist(_contents);
+			if (!TestIfAllFilesExist(_contents, out string? missingPath)) {
+				ZPackException.Throw($"The referenced asset path '{missingPath}' does not have a corresponding asset.");
+			}
 
 			//
 			// write individual files
@@ -425,7 +466,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 
 			ZipArchiveEntry assetsFolder = zpack.CreateEntry(ZPackStandard.AssetsPath);
 
-			foreach (var (path, asset) in _assets) {
+			foreach ((string path, ZPackAsset asset) in _assets) {
 				ZipArchiveEntry assetFile = zpack.CreateEntry($"{ZPackStandard.AssetsPath}{path}");
 
 				using Stream assetStream = assetFile.Open();
@@ -439,11 +480,12 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 		stream.Flush();
 	}
 
-	private bool ValidateFilesExist(IEnumerable<IZPackItem> contents) {
-		foreach (var item in contents) {
+	private bool TestIfAllFilesExist(IEnumerable<IZPackItem> contents, [NotNullWhen(false)] out string? missingPath) {
+		foreach (IZPackItem item in contents) {
 			switch (item) {
 				case FilePayload itemFp:
 					if (!_assets.ContainsKey(itemFp.AssetPath)) {
+						missingPath = itemFp.AssetPath;
 						return false;
 					}
 					break;
@@ -452,6 +494,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 					foreach (ZPackPayload choice in itemPc) {
 						if (choice is FilePayload choiceFp) {
 							if (!_assets.ContainsKey(choiceFp.AssetPath)) {
+								missingPath = choiceFp.AssetPath;
 								return false;
 							}
 						}
@@ -459,26 +502,27 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 					break;
 
 				case ZPackGroupChoice itemGc:
-					if (!ValidateFilesExist(itemGc)) {
+					if (!TestIfAllFilesExist(itemGc, out missingPath)) {
 						return false;
 					}
 					break;
 
 				case ZPackGroupBase itemGp:
-					if (!ValidateFilesExist(itemGp)) {
+					if (!TestIfAllFilesExist(itemGp, out missingPath)) {
 						return false;
 					}
 					break;
 			}
 		}
 
+		missingPath = null;
 		return true;
 	}
 
 	/// <summary>
 	/// Returns an enumerator for the children of the &lt;contents&gt; element.
 	/// </summary>
-	/// <returns>An enumatator.</returns>
+	/// <returns>An enumerator.</returns>
 	public IEnumerator<IZPackContentsItem> GetEnumerator() => _contents.GetEnumerator();
 
 	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -508,6 +552,8 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// if the item was added and had no target conflicts; otherwise, <see langword="false"/>.
 	/// </returns>
 	public bool AddContent(IZPackContentsItem item) {
+		ArgumentNullException.ThrowIfNull(item);
+
 		switch (item) {
 			case IHasTarget itemTargeted:
 				if (IsTargetPresent(_contents, itemTargeted.Target)) {
@@ -537,11 +583,12 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	/// <see langword="false"/> if the item was not removed or was not present.
 	/// </returns>
 	public bool RemoveContent(IZPackContentsItem item) {
+		ArgumentNullException.ThrowIfNull(item);
 		return _contents.Remove(item);
 	}
 
 	private static ZPackTarget? FindFirstDuplicatedTarget(IEnumerable<IZPackItem> contents, HashSet<XName> used) {
-		foreach (var item in contents) {
+		foreach (IZPackItem item in contents) {
 			switch (item) {
 				case IHasTarget itemFp:
 					if (!used.Add(itemFp.Target.Name)) {
@@ -566,7 +613,7 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 		return null;
 
 		static ZPackTarget? FindFirstDuplicatedTargetWithoutAdding(IEnumerable<IZPackItem> contents, HashSet<XName> used) {
-			foreach (var item in contents) {
+			foreach (IZPackItem item in contents) {
 				switch (item) {
 					case IHasTarget itemFp:
 						if (used.Contains(itemFp.Target.Name)) {
@@ -587,10 +634,10 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 	}
 
 	private static bool IsTargetPresent(IEnumerable<IZPackItem> contents, ZPackTarget target) {
-		foreach (var item in contents) {
+		foreach (IZPackItem item in contents) {
 			switch (item) {
 				case IHasTarget itemFp:
-					if (itemFp.Target.Name == target.Name) {
+					if (itemFp.Target == target) {
 						return true;
 					}
 					break;
@@ -613,8 +660,8 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 		return AreTargetsReused(intersector, used);
 	}
 
-	static bool AreTargetsReused(IEnumerable<IZPackItem> items, HashSet<ZPackTarget> used) {
-		foreach (var item in items) {
+	private static bool AreTargetsReused(IEnumerable<IZPackItem> items, HashSet<ZPackTarget> used) {
+		foreach (IZPackItem item in items) {
 			switch (item) {
 				case IHasTarget itemFp:
 					if (used.Contains(itemFp.Target)) {
@@ -633,8 +680,8 @@ public sealed class ZPackPackage : IEnumerable<IZPackContentsItem> {
 		return false;
 	}
 
-	static void CollectDeterministicTargets(IEnumerable<IZPackItem> items, HashSet<ZPackTarget> used) {
-		foreach (var item in items) {
+	private static void CollectDeterministicTargets(IEnumerable<IZPackItem> items, HashSet<ZPackTarget> used) {
+		foreach (IZPackItem item in items) {
 			switch (item) {
 				case IHasTarget itemFp:
 					used.Add(itemFp.Target);

@@ -14,7 +14,7 @@ public abstract class ZPackGroupBase :
 	public sealed override string? Name { get; set; }
 
 	/// <inheritdoc/>
-	public override Dictionary<XName, string> ExtensionAttributes { get; } = CreateExtensionDictionary();
+	public sealed override Dictionary<XName, string> ExtensionAttributes { get; } = CreateExtensionDictionary();
 
 	/// <summary>
 	/// Instantiantes a new instance of this type.
@@ -23,6 +23,11 @@ public abstract class ZPackGroupBase :
 
 	/// <inheritdoc/>
 	public sealed override string Tag => "group";
+
+	/// <summary>
+	/// Gets the number of items contained in this collection.
+	/// </summary>
+	public abstract int Count { get; }
 
 	/// <inheritdoc/>
 	public abstract XElement CreateContentsElement();

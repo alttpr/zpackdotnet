@@ -27,7 +27,7 @@ public static partial class ZPackStandard {
 	public const string AssetsPath = "assets/";
 
 	/// <summary>
-	/// Createa a schema set with the ZPack schema as a base.
+	/// Creates a schema set with the ZPack schema as a base.
 	/// </summary>
 	/// <returns>A new <see cref="XmlSchemaSet"/>.</returns>
 	public static XmlSchemaSet GetSchemaSet() {
@@ -106,7 +106,7 @@ public static partial class ZPackStandard {
 	private static partial Regex IsValidFileBase();
 
 	internal static string InvalidVersioningString(string? versionText) {
-		return $"Invalid versioning string: {versionText}";
+		return $"Invalid versioning string: \"{versionText}\"";
 	}
 
 	[GeneratedRegex(@"[\\:|?*\p{C}<>""]")]
@@ -115,7 +115,7 @@ public static partial class ZPackStandard {
 	[StackTraceHidden]
 	internal static void ThrowIfInvalidAssetPath(string assetPath) {
 		if (!IsValidAssetPath(assetPath)) {
-			ZPackException.Throw($"Invalid assets path: {assetPath}");
+			ZPackException.Throw($"Invalid assets path: \"{assetPath}\"");
 		}
 	}
 
@@ -125,12 +125,10 @@ public static partial class ZPackStandard {
 	/// <param name="assetPath">The path to test.</param>
 	/// <returns><see langword="true"/> if the path is valid; otherwise, <see langword="false"/>.</returns>
 	public static bool IsValidAssetPath(string? assetPath) {
-		if (string.IsNullOrEmpty(assetPath)) {
+		if (string.IsNullOrWhiteSpace(assetPath)) {
 			return false;
 		}
 
-		ReadOnlySpan<char> trimmed = assetPath.AsSpan().Trim();
-
-		return !ContainsIllegalCharacters().IsMatch(trimmed) && IsValidFileBase().IsMatch(trimmed);
+		return !ContainsIllegalCharacters().IsMatch(assetPath) && IsValidFileBase().IsMatch(assetPath);
 	}
 }

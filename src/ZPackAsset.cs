@@ -1,4 +1,6 @@
-﻿namespace ZPackDotNet;
+﻿using System.Diagnostics;
+
+namespace ZPackDotNet;
 
 /// <summary>
 /// Represents an asset in a package.
@@ -7,6 +9,7 @@
 /// This class cannot be directly inherited.
 /// Extend <see cref="ZPackAsset{T}"/> to create custom types.
 /// </remarks>
+[DebuggerDisplay("{DebuggerDisplay(),nq}")]
 public abstract class ZPackAsset {
 	/// <summary>
 	/// Returns the path to this asset relative to the <tt>assets/</tt> folder of the package.
@@ -18,16 +21,26 @@ public abstract class ZPackAsset {
 	/// </summary>
 	public abstract int Length { get; }
 
+	private string DebuggerDisplay() => $"Path: assets/{AssetPath}";
+
 	/// <param name="assetPath">The path to this asset relative to the <tt>assets/</tt> folder of the package.</param>
 	private protected ZPackAsset(string assetPath) {
 		ZPackStandard.ThrowIfInvalidAssetPath(assetPath);
 		AssetPath = assetPath;
 	}
 
+	/// <inheritdoc/>
+	public override string ToString() {
+		return AssetPath;
+	}
+
 	/// <summary>
 	/// Writes the contents of this asset to the given stream.
 	/// </summary>
 	/// <param name="stream">The stream to write to.</param>
+	/// <exception cref="ArgumentNullException"/>
+	/// <exception cref="IOException"/>
+	/// <exception cref="UnauthorizedAccessException"/>
 	public abstract void WriteToStream(Stream stream);
 
 	/// <summary>
@@ -50,7 +63,7 @@ public abstract class ZPackAsset {
 	/// Attempts to cast this instance to the given type and throws if it fails.
 	/// </summary>
 	/// <typeparam name="TAsset">The type of <see cref="ZPackAsset{T}"/> to return.</typeparam>
-	/// <returns></returns>
+	/// <returns>This instance as the specified type.</returns>
 	/// <exception cref="ZPackException">If this instance is not of the correct type.</exception>
 	public TAsset RequireAsset<TAsset>() where TAsset : ZPackAsset {
 		TAsset? casted = this as TAsset;
@@ -74,8 +87,7 @@ public abstract class ZPackAsset<T> : ZPackAsset {
 	public abstract T Content { get; set; }
 
 	/// <summary>
-	/// Creates a new instance of the <see cref="ZPackAsset{T}"/> type
-	/// 
+	/// Creates a new instance of the <see cref="ZPackAsset{T}"/> type. 
 	/// </summary>
 	/// <param name="assetPath">The assets/ folder path of this asset.</param>
 	protected ZPackAsset(string assetPath) : base(assetPath) { }

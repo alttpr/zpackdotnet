@@ -1,8 +1,11 @@
-﻿namespace ZPackDotNet;
+﻿using System.Diagnostics;
+
+namespace ZPackDotNet;
 
 /// <summary>
 /// Represents a descendent of the &lt;contents&gt; element.
 /// </summary>
+[DebuggerDisplay("{DebuggerDisplay(),nq}")]
 public abstract class ZPackItem : IZPackItem {
 	/// <inheritdoc/>
 	public abstract string? Name { get; set; }
@@ -12,6 +15,8 @@ public abstract class ZPackItem : IZPackItem {
 
 	/// <inheritdoc/>
 	public abstract string Tag { get; }
+
+	private string DebuggerDisplay() => $"<{Tag}>...</{Tag}>";
 
 	// prevent directly extending this type.
 	private protected ZPackItem() { }
@@ -24,7 +29,7 @@ public abstract class ZPackItem : IZPackItem {
 	protected virtual void FinalizeElement(XElement element) {
 		element.ConditionallySetAttribute(ZPackStandard.Payload_Name, Name);
 
-		foreach (var (attribute, value) in ExtensionAttributes) {
+		foreach ((XName attribute, string value) in ExtensionAttributes) {
 			element.SetAttributeValue(attribute, value);
 		}
 	}

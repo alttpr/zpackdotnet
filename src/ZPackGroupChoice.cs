@@ -15,10 +15,10 @@ public sealed class ZPackGroupChoice :
 	public sealed override string? Name { get; set; }
 
 	/// <inheritdoc/>
-	public override Dictionary<XName, string> ExtensionAttributes { get; } = CreateExtensionDictionary();
+	public sealed override Dictionary<XName, string> ExtensionAttributes { get; } = CreateExtensionDictionary();
 
 	/// <summary>
-	/// Returns the number of items in this collection.
+	/// Gets the number of items contained in this collection.
 	/// </summary>
 	public int Count => _groups.Count;
 
@@ -34,13 +34,19 @@ public sealed class ZPackGroupChoice :
 	/// <returns>The item at index <paramref name="i"/>.</returns>
 	public ZPackGroupBase this[int i] {
 		get => _groups[i];
-		set => _groups[i] = value;
+		set {
+			ArgumentNullException.ThrowIfNull(value);
+			_groups[i] = value;
+		}
 	}
 
 	/// <inheritdoc cref="this[int]"/>
 	public ZPackGroupBase this[Index i] {
 		get => _groups[i];
-		set => _groups[i] = value;
+		set {
+			ArgumentNullException.ThrowIfNull(value);
+			_groups[i] = value;
+		}
 	}
 
 	/// <summary>
@@ -75,6 +81,7 @@ public sealed class ZPackGroupChoice :
 	/// <param name="group">The group to locate.</param>
 	/// <returns><see langword="true"/> if the group is found; otherwise, <see langword="false"/>.</returns>
 	public bool Contains(ZPackGroupBase group) {
+		ArgumentNullException.ThrowIfNull(group);
 		return _groups.Contains(group);
 	}
 
@@ -88,6 +95,7 @@ public sealed class ZPackGroupChoice :
 	/// </summary>
 	/// <param name="group">The group to add.</param>
 	public void Add(ZPackGroupBase group) {
+		ArgumentNullException.ThrowIfNull(group);
 		_groups.Add(group);
 	}
 
@@ -100,6 +108,7 @@ public sealed class ZPackGroupChoice :
 	/// <see langword="false"/> if the group was not removed or was not present.
 	/// </returns>
 	public bool Remove(ZPackGroupBase group) {
+		ArgumentNullException.ThrowIfNull(group);
 		return _groups.Remove(group);
 	}
 
@@ -108,6 +117,7 @@ public sealed class ZPackGroupChoice :
 	/// </summary>
 	/// <param name="group">The group to remove.</param>
 	public void RemoveAll(ZPackGroupBase group) {
+		ArgumentNullException.ThrowIfNull(group);
 		_groups.RemoveAll(o => ReferenceEquals(o, group));
 	}
 

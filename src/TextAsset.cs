@@ -13,7 +13,7 @@ public class TextAsset : ZPackAsset<string> {
 	/// <summary>
 	/// Returns the length of this asset in UTF-8 bytes.
 	/// </summary>
-	public override int Length => _length;
+	public sealed override int Length => _length;
 
 	/// <summary>
 	/// The length of the text in bytes when written to a file.
@@ -24,8 +24,14 @@ public class TextAsset : ZPackAsset<string> {
 	public override string Content {
 		get;
 		set {
-			field = value;
-			_length = Encoding.UTF8.GetByteCount(field);
+			if (value is null) {
+				field = string.Empty;
+				_length = 0;
+
+			} else {
+				field = value;
+				_length = Encoding.UTF8.GetByteCount(value);
+			}
 		}
 	}
 
@@ -49,6 +55,7 @@ public class TextAsset : ZPackAsset<string> {
 	/// <param name="assetPath"><inheritdoc cref="ZPackAsset(string)" path="//param[@name='assetPath']"/></param>
 	/// <param name="stream">The stream to load data from.</param>
 	public TextAsset(string assetPath, Stream stream) : base(assetPath) {
+		ArgumentNullException.ThrowIfNull(stream);
 		using StreamReader reader = new(stream, Encoding.UTF8, true, -1, true);
 		Content = reader.ReadToEnd();
 	}
@@ -66,6 +73,7 @@ public class TextAsset : ZPackAsset<string> {
 
 	/// <inheritdoc/>
 	public override void WriteToStream(Stream stream) {
+		ArgumentNullException.ThrowIfNull(stream);
 		using StreamWriter writer = new(stream, Encoding.UTF8, -1, true);
 		writer.Write(Content);
 	}

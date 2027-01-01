@@ -19,6 +19,7 @@ internal static class ZPackFileOpener {
 			[NotNullWhen(false)] out string? error
 		) {
 
+		ArgumentNullException.ThrowIfNull(stream);
 		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(budget);
 
 		bool good = false;
@@ -49,6 +50,7 @@ internal static class ZPackFileOpener {
 	/// </summary>
 	[StackTraceHidden]
 	public static ZPackPackage TryOpenThrow(Stream stream, int budget) {
+		ArgumentNullException.ThrowIfNull(stream);
 		ArgumentOutOfRangeException.ThrowIfNegativeOrZero(budget);
 
 		if (!TryOpenWrapper(stream, budget, out ZPackPackage? package, out string? error)) {
@@ -162,8 +164,10 @@ internal static class ZPackFileOpener {
 		//
 
 		foreach (ZipArchiveEntry entry in archive.Entries) {
-			if (!entry.FullName.SequenceEqual(ZPackStandard.AssetsPath)
-				&& entry.FullName.StartsWith(ZPackStandard.AssetsPath, StringComparison.Ordinal)) {
+			if (entry.FullName.StartsWith(ZPackStandard.AssetsPath, StringComparison.Ordinal)) {
+				if (entry.FullName.EndsWith('/')) {
+					continue;
+				}
 
 				string assetPath = entry.FullName[ZPackStandard.AssetsPath.Length..];
 
@@ -447,7 +451,7 @@ internal static class ZPackFileOpener {
 
 	private static bool TryGetTarget(XElement element, [NotNullWhen(true)] out ZPackTarget? target, [NotNullWhen(false)] out string? error) {
 		if (element.Attribute(ZPackStandard.Payload_Target) is XAttribute targetName) {
-			string targ = targetName.Value;
+			string targ = targetName.Value.Trim(); // allow padding when reading XML
 
 			if (ZPackTarget.IsValidTargetName(targ, out error)) {
 				target = new(targ, true);

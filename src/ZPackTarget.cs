@@ -7,25 +7,29 @@ namespace ZPackDotNet;
 /// <summary>
 /// Represents a payload item target.
 /// </summary>
+[DebuggerDisplay("{Name,nq}")]
 public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 	/// <summary>
 	/// The case-sensitive target name.
 	/// </summary>
 	public string Name {
 		get;
-		init {
+		private init {
 			field = value;
 			_hashcode = value.GetHashCode();
 		}
 	}
 
+	/// <summary>
+	/// Cached hash, because this type is expected to be used in a lot of lookups.
+	/// </summary>
 	private readonly int _hashcode;
 
 	/// <summary>
 	/// Creates a new instance of the <see cref="ZPackTarget"/> type
 	/// with the given target name.
 	/// </summary>
-	/// <param name="targetName">The target name.</param>
+	/// <param name="targetName">The target name. This name should not be padded.</param>
 	/// <exception cref="ZPackException">If the name is not spec-compliant.</exception>
 	public ZPackTarget(string targetName) {
 		ThrowIfBadName(targetName);
@@ -71,8 +75,12 @@ public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 				error = "Targets must have a non-empty name.";
 				break;
 
+			case TargetNameResult.Padded:
+				error = "Target names should not be padded.";
+				break;
+
 			case TargetNameResult.Colonic:
-				error = "Target names cannot contain colons.";
+				error = "Target names must not contain colons.";
 				break;
 
 			case TargetNameResult.InvalidCharacters:
@@ -97,14 +105,20 @@ public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 		return _hashcode;
 	}
 
-	/// <inheritdoc/>
-	public sealed override bool Equals(object? other) {
-		if (ReferenceEquals(this, other)) {
-			return true;
-		}
+	/// <summary>
+	/// Determines whether two targets are equal.
+	/// </summary>
+	public static bool operator ==(ZPackTarget? a, ZPackTarget? b) => Equals(a, b);
 
+	/// <summary>
+	/// Determines whether two targets are not equal.
+	/// </summary>
+	public static bool operator !=(ZPackTarget? a, ZPackTarget? b) => !Equals(a, b);
+
+	/// <inheritdoc/>
+	public sealed override bool Equals([NotNullWhen(true)] object? other) {
 		if (other is ZPackTarget target) {
-			return Name.Equals(target.Name);
+			return Equals(this, target);
 		}
 
 		return false;
@@ -112,20 +126,28 @@ public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 
 	/// <inheritdoc/>
 	[OverloadResolutionPriority(5)]
-	public bool Equals(ZPackTarget? other) {
-		if (ReferenceEquals(this, other)) {
+	public bool Equals([NotNullWhen(true)] ZPackTarget? other) {
+		return Equals(this, other);
+	}
+
+	private static bool Equals(ZPackTarget? a, ZPackTarget? b) {
+		if (ReferenceEquals(a, b)) {
 			return true;
 		}
 
-		if (other is not null) {
-			return Name.Equals(other.Name);
+		if (a is null || b is null) {
+			return false;
 		}
 
-		return false;
+		if (a._hashcode == b._hashcode) {
+			return true;
+		}
+
+		return a.Name == b.Name;
 	}
 
 	int IComparable<ZPackTarget>.CompareTo(ZPackTarget? other) {
-		return Name.CompareTo(other?.Name);
+		return Name.CompareTo(other?.Name, StringComparison.Ordinal);
 	}
 
 	/// <summary>
@@ -140,11 +162,24 @@ public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 	private static TargetNameResult TestTargetName(string name) {
 		if (string.IsNullOrWhiteSpace(name)) {
 			return TargetNameResult.Empty;
+		}
 
-		} else if (name.Contains(':')) {
+		if (name.Length > 3) {
+			if (char.IsWhiteSpace(name[0])) {
+				return TargetNameResult.Padded;
+			}
+
+			if (char.IsWhiteSpace(name[^1])) {
+				return TargetNameResult.Padded;
+			}
+		}
+
+		if (name.Contains(':')) {
 			return TargetNameResult.Colonic;
 
-		} else if (!System.Xml.XmlReader.IsName(name)) {
+		}
+
+		if (!System.Xml.XmlReader.IsName(name)) {
 			return TargetNameResult.InvalidCharacters;
 		}
 
@@ -156,5 +191,6 @@ public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 		Empty,
 		Colonic,
 		InvalidCharacters,
+		Padded,
 	}
 }

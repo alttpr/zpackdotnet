@@ -8,9 +8,12 @@ namespace ZPackDotNet;
 /// Object that tracks a maximum budget for ZIP archive decompression.
 /// </summary>
 [StackTraceHidden]
+[DebuggerDisplay("{DebuggerDisplay(),nq}")]
 internal sealed class ZipArchiveBudget {
 	private long _used; // long to preempt overflows
 	private readonly int _budget;
+
+	private string DebuggerDisplay() => $"Budget: {_used} / {_budget}";
 
 	/// <summary>
 	/// Creates a new instance of the <see cref="ZipArchiveBudget"/> type
@@ -58,7 +61,7 @@ internal sealed class ZipArchiveBudget {
 
 	[DoesNotReturn]
 	private void ThrowBudgetExceeded() {
-		ZPackException.Throw($"ZIP decompression exceeded maximum _budget of {_budget} bytes.");
+		ZPackException.Throw($"ZIP decompression exceeded maximum budget of {_budget} bytes.");
 	}
 
 	/// <summary>

@@ -7,10 +7,10 @@ namespace ZPackDotNet;
 /// </summary>
 public class BinaryAsset : ZPackAsset<byte[]> {
 	/// <inheritdoc/>
-	public override int Length => _data.Length;
+	public sealed override int Length => _data.Length;
 
 	/// <inheritdoc/>
-	public override byte[] Content {
+	public sealed override byte[] Content {
 		get => _data;
 		set => SetData(value);
 	}
@@ -30,6 +30,8 @@ public class BinaryAsset : ZPackAsset<byte[]> {
 	/// <param name="assetPath"><inheritdoc cref="ZPackAsset(string)" path="//param[@name='assetPath']"/></param>
 	/// <param name="stream">The stream to load data from.</param>
 	public BinaryAsset(string assetPath, Stream stream) : base(assetPath) {
+		ArgumentNullException.ThrowIfNull(stream);
+
 		using MemoryStream buffer = new();
 		stream.CopyTo(buffer);
 
@@ -42,6 +44,7 @@ public class BinaryAsset : ZPackAsset<byte[]> {
 	/// <param name="assetPath"><inheritdoc cref="ZPackAsset(string)" path="//param[@name='assetPath']"/></param>
 	/// <param name="data">The data to copy.</param>
 	public BinaryAsset(string assetPath, byte[] data) : base(assetPath) {
+		ArgumentNullException.ThrowIfNull(data);
 		SetData(data);
 	}
 
@@ -64,7 +67,8 @@ public class BinaryAsset : ZPackAsset<byte[]> {
 	}
 
 	/// <inheritdoc/>
-	public override void WriteToStream(Stream stream) {
+	public sealed override void WriteToStream(Stream stream) {
+		ArgumentNullException.ThrowIfNull(stream);
 		stream.Write(_data);
 	}
 }

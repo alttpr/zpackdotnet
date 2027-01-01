@@ -6,6 +6,9 @@
 public sealed class ZPackGroup : ZPackGroupBase {
 	private readonly List<IZPackGroupItem> _items = [];
 
+	/// <inheritdoc/>
+	public override int Count => _items.Count;
+
 	/// <summary>
 	/// Adds an item to this collection.
 	/// </summary>
@@ -23,6 +26,8 @@ public sealed class ZPackGroup : ZPackGroupBase {
 	/// <param name="item">The item to add.</param>
 	/// <returns><see langword="true"/> if the item was added; otherwise, <see langword="false"/>.</returns>
 	public bool TryAdd(IZPackGroupItem item) {
+		ArgumentNullException.ThrowIfNull(item);
+
 		if (_items.Any(o => o.Target == item.Target)) {
 			return false;
 
@@ -40,7 +45,7 @@ public sealed class ZPackGroup : ZPackGroupBase {
 			element.Add(item.CreateGroupElement());
 		}
 
-		element.ConditionallySetAttribute(ZPackStandard.Payload_Name, Name);
+		FinalizeElement(element);
 
 		return element;
 	}

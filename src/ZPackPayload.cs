@@ -1,4 +1,6 @@
-﻿namespace ZPackDotNet;
+﻿using System.Diagnostics;
+
+namespace ZPackDotNet;
 
 /// <summary>
 /// Represents any type of payload. This class is abstract.
@@ -25,7 +27,7 @@ public abstract class ZPackPayload : ZPackItem {
 	public sealed override string? Name { get; set; }
 
 	/// <inheritdoc/>
-	public override Dictionary<XName, string> ExtensionAttributes { get; } = CreateExtensionDictionary();
+	public sealed override Dictionary<XName, string> ExtensionAttributes { get; } = CreateExtensionDictionary();
 
 	/// <inheritdoc/>
 	public override string ToString() {
