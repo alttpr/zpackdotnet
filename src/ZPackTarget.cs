@@ -139,8 +139,8 @@ public class ZPackTarget : IEquatable<ZPackTarget>, IComparable<ZPackTarget> {
 			return false;
 		}
 
-		if (a._hashcode == b._hashcode) {
-			return true;
+		if (a._hashcode != b._hashcode) {
+			return false;
 		}
 
 		return a.Name == b.Name;
